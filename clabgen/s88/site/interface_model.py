@@ -95,6 +95,61 @@ def _infer_interface_tenant(
     raise ValueError(f"tenant interface {iface_name!r} has no tenant mapping")
 
 
+SURFACE_CLASSES = ("physical", "external-bridge", "internal-bridge")
+
+
+def _attachment_surface(iface: Dict[str, Any], where: str) -> Dict[str, Any]:
+    """The record the model attached to this interface, validated and carried as given.
+
+    FS-320-HDS-050-SDS-010-SMS-010. Three properties, all of them checked here rather than
+    assumed downstream:
+
+      - `surfaceClass` is ONE of physical | external-bridge | internal-bridge.
+      - `surfaceRef` is the surface to bind, non-empty, and is carried through unchanged --
+        a renderer that invents an interface name in its place is substituting, which the
+        SMS forbids.
+      - `surfaceRefSource` records where that name came from, so the binding is auditable.
+
+    An interface with no `attachmentSurface` stays empty: a bridge-only site legitimately
+    has none, and requiring one would invent a physical attachment the model never claimed.
+    """
+    raw = iface.get("attachmentSurface")
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError(f"{where}: attachmentSurface must be an object")
+
+    extra = set(raw) - {"surfaceClass", "surfaceRef", "surfaceRefSource"}
+    if extra:
+        raise ValueError(
+            f"{where}: attachmentSurface has unknown field(s) {sorted(extra)}; the record is "
+            f"surfaceClass, surfaceRef, surfaceRefSource"
+        )
+
+    surface_class = raw.get("surfaceClass")
+    if surface_class not in SURFACE_CLASSES:
+        raise ValueError(
+            f"{where}: attachmentSurface.surfaceClass {surface_class!r} is not one of "
+            f"{list(SURFACE_CLASSES)}"
+        )
+
+    surface_ref = raw.get("surfaceRef")
+    if not isinstance(surface_ref, str) or not surface_ref.strip():
+        raise ValueError(f"{where}: attachmentSurface.surfaceRef must be a non-empty string")
+
+    source = raw.get("surfaceRefSource")
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError(
+            f"{where}: attachmentSurface.surfaceRefSource must be a non-empty string"
+        )
+
+    return {
+        "surfaceClass": surface_class,
+        "surfaceRef": surface_ref,
+        "surfaceRefSource": source,
+    }
+
+
 def _attach_bridge(iface: Dict[str, Any]) -> str | None:
     attach_bridge = iface.get("attachBridge")
     if isinstance(attach_bridge, str) and attach_bridge:
@@ -148,6 +203,9 @@ def build_interfaces(
             else None,
             explicit_role=dict(fb.get("explicit_role", {}) or {}),
             backing_ref=dict(iface.get("backingRef", {}) or {}),
+            attachment_surface=_attachment_surface(
+                iface, f"{node_name}.{link_key}"
+            ),
         )
 
     return interfaces

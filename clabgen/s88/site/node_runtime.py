@@ -141,6 +141,9 @@ def build_node_data(
             "ll6": iface.ll6,
             "runtimeIfName": iface.runtime_if_name,
             "backingRef": copy.deepcopy(iface.backing_ref),
+            "attachmentSurface": copy.deepcopy(
+                getattr(iface, "attachment_surface", {}) or {}
+            ),
             "kind": iface.kind,
             "hostUplink": copy.deepcopy(iface.host_uplink),
             "tenant": iface.tenant,

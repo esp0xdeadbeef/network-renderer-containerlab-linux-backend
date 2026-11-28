@@ -3,9 +3,11 @@
 # GAMP-SCOPE: software-module-test
 #
 # CLAB renderer construction test for the attachment surface binding module
-# FS-320-HDS-050-SDS-010-SMS-010. Expected state: FAILING. The surface record and binding do not
-# exist in this renderer yet; the test names the required behaviour so a
-# solution can be proven against it.
+# FS-320-HDS-050-SDS-010-SMS-010. Expected state: PASSING. The surface record and binding
+# are implemented: the record is validated at the interface boundary
+# (surfaceClass in physical|external-bridge|internal-bridge, non-empty surfaceRef and
+# surfaceRefSource, no unknown fields) and published as `attachment_surfaces` in the
+# rendered output, carrying the model's name unchanged.
 #
 # The CLAB backend attaches interfaces through bridges rather than host NICs,
 # so this is the renderer that must prove the "physical attachment is optional"

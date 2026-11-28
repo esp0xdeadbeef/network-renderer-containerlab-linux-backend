@@ -41,6 +41,9 @@ class InterfaceModel:
     runtime_if_name: Optional[str] = None
     explicit_role: Dict[str, Any] = field(default_factory=dict)
     backing_ref: Dict[str, Any] = field(default_factory=dict)
+    # FS-320-HDS-050-SDS-010-SMS-010: the attachment surface the model named, carried as
+    # a record rather than re-derived. Empty means the model did not name one.
+    attachment_surface: Dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass

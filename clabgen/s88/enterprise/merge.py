@@ -97,6 +97,7 @@ def merge_sites(sites: Dict[str, SiteModel]) -> Dict[str, Any]:
     solver_meta: Dict[str, Any] | None = None
     merged_host_nat_cmds: List[str] = []
     merged_lab_emulation_artifacts: List[Dict[str, Any]] = []
+    merged_attachment_surfaces: List[Dict[str, Any]] = []
 
     for site_key in sorted(sites.keys()):
         site = sites[site_key]
@@ -143,6 +144,9 @@ def merge_sites(sites: Dict[str, SiteModel]) -> Dict[str, Any]:
         for artifact in list(topo.get("lab_emulation_artifacts", []) or []):
             if isinstance(artifact, dict):
                 merged_lab_emulation_artifacts.append(copy.deepcopy(artifact))
+        for surface in list(topo.get("attachment_surfaces", []) or []):
+            if isinstance(surface, dict):
+                merged_attachment_surfaces.append(copy.deepcopy(surface))
 
     for _site_key in sorted(sites.keys()):
         merged_host_nat_cmds.extend(_host_nat_commands(sites[_site_key]))
@@ -184,5 +188,6 @@ def merge_sites(sites: Dict[str, SiteModel]) -> Dict[str, Any]:
         "bridge_networks": merged_bridge_networks,
         "bridge_control_modules": {"hostNat": {"cmds": merged_host_nat_cmds}},
         "lab_emulation_artifacts": merged_lab_emulation_artifacts,
+        "attachment_surfaces": merged_attachment_surfaces,
         "solver_meta": solver_meta or {},
     }
