@@ -39,3 +39,4 @@ output-solver-signed.json
 output-network-forwarding-model-signed.json
 
 vib.sh
+.test-scratch/
