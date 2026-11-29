@@ -63,7 +63,14 @@ if grep -rn --include='*.py' -E 'if .*get\("action"\)[[:space:]]*==[[:space:]]*"
 fi
 
 # --- 3. forward/input filter hooks default to drop ------------------------
-# WHICH TABLE MAY DROP. nftables evaluates every base chain on a hook and a
+# WHICH TABLE MAY DROP. TRACE: FS-310-HDS-010-SDS-010-SMS-130, "Base-chain
+# verdict ownership" and seeded negative 3: exactly one chain per hook owns the
+# verdict and carries `policy drop`; every other base chain on that hook is
+# auxiliary and carries `policy accept`, because a drop verdict in any base chain
+# wins while an accept ends only its own chain. This is a GAMP requirement, not a
+# local convention: the SMS names the site that paid for getting it wrong.
+#
+# nftables evaluates every base chain on a hook and a
 # `drop` verdict wins, while an `accept` verdict only ends that chain -- measured
 # in a netns:
 #
@@ -119,11 +126,11 @@ accept_hooks="$(printf '%s\n' "${scan_out}" | sed -n '/^ACCEPT$/,/^DROP$/p' | se
 drop_hooks="$(printf '%s\n' "${scan_out}" | sed -n '/^DROP$/,$p' | sed '1d')"
 if [[ -n "${accept_hooks}" ]]; then
   echo "${accept_hooks}" >&2
-  fail "the verdict-owning forward/input chain defaults to accept"
+  fail "FS-310-HDS-010-SDS-010-SMS-130: the verdict-owning forward/input chain defaults to accept"
 fi
 if [[ -n "${drop_hooks}" ]]; then
   echo "${drop_hooks}" >&2
-  fail "an auxiliary forward/input base chain defaults to drop, which drops every packet it does not itself accept"
+  fail "FS-310-HDS-010-SDS-010-SMS-130: an auxiliary forward/input base chain defaults to drop, which drops every packet it does not itself accept"
 fi
 
 echo "PASS containerlab-fail-closed-verdicts: one fail-closed verdict mapping; the verdict chain drops, auxiliary chains pass through"
