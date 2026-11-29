@@ -139,7 +139,7 @@ def _public_resolver_drop_commands(
     # policy into nftables grammar.
     commands = [
         "nft add table inet clab_dns_guard 2>/dev/null || true",
-        "nft add chain inet clab_dns_guard forward '{ type filter hook forward priority -50; policy accept; }' 2>/dev/null || true",
+        "nft add chain inet clab_dns_guard forward '{ type filter hook forward priority -50; policy drop; }' 2>/dev/null || true",
         "nft add chain inet clab_dns_guard output '{ type filter hook output priority -50; policy accept; }' 2>/dev/null || true",
         "nft flush chain inet clab_dns_guard forward",
         "nft flush chain inet clab_dns_guard output",
@@ -183,6 +183,12 @@ def _public_resolver_drop_commands(
                 f"nft add rule inet clab_dns_guard {hook} {family} daddr {literal} "
                 f"tcp dport 53 drop comment {shlex.quote(comment)}"
             )
+
+    # The forward chain policy is drop, so whatever this guard does not deny has
+    # to be allowed explicitly. Adding it last keeps the deny rules ahead of it
+    # and makes the allow visible in `nft list ruleset` rather than implicit in
+    # the chain policy: a missing allow blocks traffic instead of leaking it.
+    commands.append("nft add rule inet clab_dns_guard forward accept")
 
     return commands
 

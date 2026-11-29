@@ -4,6 +4,8 @@ import json
 import shlex
 from typing import Any, Dict, List
 
+from clabgen.s88.verdicts import verdict as _verdict
+
 
 def _family_prefixes(
     rule_obj: Dict[str, Any], field: str, family: int
@@ -282,7 +284,7 @@ def rules_for_cpm_rule(rule_obj: Dict[str, Any]) -> List[str]:
     if not isinstance(to_interface, str) or not to_interface:
         return []
 
-    action = "accept" if rule_obj.get("action") == "accept" else "drop"
+    action = _verdict(rule_obj.get("action"))
     traffic_type = rule_obj.get("trafficType")
     family = rule_obj.get("family")
     families = [family] if family in (4, 6) else [4, 6]

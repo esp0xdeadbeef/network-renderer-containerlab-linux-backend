@@ -17,7 +17,11 @@ def _render_base_filter(wan_if: str) -> List[str]:
         "nft add table inet filter",
         "nft flush table inet filter",
         "nft 'add chain inet filter input { type filter hook input priority 0 ; policy drop ; }'",
-        "nft 'add chain inet filter forward { type filter hook forward priority 0 ; policy accept ; }'",
+        # The forward chain defaults to drop and its permissive path is an
+        # explicit rule, so nothing is forwarded merely because no rule matched.
+        # Same effective behaviour as the old `policy accept` plus drops, but a
+        # missing or failed allow now blocks traffic instead of forwarding it.
+        "nft 'add chain inet filter forward { type filter hook forward priority 0 ; policy drop ; }'",
         "nft 'add chain inet filter output { type filter hook output priority 0 ; policy accept ; }'",
         "nft add rule inet filter input iif lo accept",
         "nft add rule inet filter input ct state established,related accept",
@@ -30,6 +34,8 @@ def _render_base_filter(wan_if: str) -> List[str]:
         "nft add rule inet filter forward ct state invalid drop",
         f'nft add rule inet filter forward iifname "{wan_if}" ip saddr {{ 10.0.0.0/8,100.64.0.0/10,172.16.0.0/12,192.168.0.0/16 }} drop',
         f'nft add rule inet filter forward iifname "{wan_if}" ip6 saddr fc00::/7 drop',
+        # Explicit catch-all: the traffic the base filter does not drop.
+        "nft add rule inet filter forward accept",
     ]
 
 

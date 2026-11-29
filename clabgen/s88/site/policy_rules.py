@@ -4,6 +4,7 @@ from typing import Any, Dict, List
 import json
 
 from clabgen.s88.site.policy_contract import endpoint_members, relation_objects
+from clabgen.s88.verdicts import verdict as _verdict
 
 
 def build_policy_rules(
@@ -35,9 +36,7 @@ def build_policy_rules(
         else:
             dst_members = endpoint_members(dst, service_tenants)
 
-        action = "drop"
-        if relation.get("action") == "allow":
-            action = "accept"
+        action = _verdict(relation.get("action"))
         matches = relation.get("match") or relation.get("matches") or []
 
         if matches == []:

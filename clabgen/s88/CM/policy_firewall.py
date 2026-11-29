@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+from clabgen.s88.verdicts import verdict as _verdict
+
 from .cpm_firewall_rules import rules_for_cpm_rule
 
 
@@ -140,7 +142,7 @@ def render(input_data: Dict[str, Any]) -> List[str]:
 
         src_tenant = rule_obj.get("src_tenant")
         dst_tenant = rule_obj.get("dst_tenant")
-        action = "accept" if rule_obj.get("action") == "accept" else "drop"
+        action = _verdict(rule_obj.get("action"))
         matches = rule_obj.get("matches", [])
 
         if not isinstance(src_tenant, str) or not src_tenant:
