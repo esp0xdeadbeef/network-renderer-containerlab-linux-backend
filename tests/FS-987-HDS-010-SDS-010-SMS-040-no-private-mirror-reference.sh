@@ -50,12 +50,29 @@ mapfile -t repositories < <(
 
 violations=0
 for repository in "${repositories[@]}"; do
+  # SCAN WHAT IS PUBLISHED, NOT WHAT HAPPENS TO BE ON DISK: the published tree is the
+  # tracked one. A working-tree walk reported scratch (`/result`, `.test-scratch`, a venv,
+  # a note) as a violation CI would never see, and missed `flake.lock` entirely by
+  # excluding `*.lock` -- a lock that pins a private repository carries its name in the URL.
+  #
+  # Every copy of this guard is exempt by path component: the guard necessarily contains the
+  # literal it forbids, in the comment that records why the names are assembled at runtime.
+  scan_repository() {
+    local repository="$1" private="$2"
+    if git -C "${repository}" rev-parse --git-dir >/dev/null 2>&1; then
+      ( cd "${repository}" && git ls-files -z ) \
+        | xargs -0 -r "${RG:-rg}" -n --no-messages --fixed-strings -- "${private}" --
+    else
+      "${RG:-rg}" -n --hidden --no-messages --glob '!**/.git/**' \
+        --fixed-strings -- "${private}" "${repository}" || true
+    fi
+  }
+
   mapfile -t hits < <(
     for private in "${private_names[@]}"; do
-      rg -n --hidden --no-messages --glob '!**/.git/**' --glob '!*.lock' \
-        --fixed-strings "${private}" "${repository}" \
-        | grep -v -F "${self_path}:" \
-        | grep -v -F "/tests/test-no-private-mirror-reference.sh:" || true
+      scan_repository "${repository}" "${private}" \
+        | sed "s|^|${repository}/|" \
+        | awk -F: '{ path=$0; sub(/:[0-9]+:.*/, "", path); if (path !~ /no-private-mirror-reference/) print }' || true
     done
   )
   if ((${#hits[@]} > 0)); then
