@@ -1,1 +1,1 @@
-../shared/test-fs540-hds010-sds010-sms035-reproducible-dns-authority.sh
+FS-540-HDS-010-SDS-010-SMS-035.sh

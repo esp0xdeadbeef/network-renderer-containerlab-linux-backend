@@ -1,1 +1,1 @@
-../shared/test-fs230-hds010-sds010-sms030-stateful-return-rendering.sh
+../shared/FS-230-HDS-010-SDS-010-SMS-030.sh

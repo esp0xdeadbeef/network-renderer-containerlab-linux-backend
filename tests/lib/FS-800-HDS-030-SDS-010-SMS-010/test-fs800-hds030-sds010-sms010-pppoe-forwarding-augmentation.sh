@@ -1,1 +1,1 @@
-../shared/test-fs800-hds030-sds010-sms010-pppoe-forwarding-augmentation.sh
+FS-800-HDS-030-SDS-010-SMS-010.sh

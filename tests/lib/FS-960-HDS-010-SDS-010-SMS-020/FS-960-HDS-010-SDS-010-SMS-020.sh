@@ -1,1 +1,1 @@
-../shared/test-fs960-hds010-sds010-sms020-lab-emulation-capability-gate.sh
+../shared/FS-960-HDS-010-SDS-010-SMS-020.sh
