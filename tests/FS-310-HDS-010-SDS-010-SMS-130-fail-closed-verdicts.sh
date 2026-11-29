@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-ID: FS-310-HDS-010-SDS-010-SMS-130
 # GAMP-SCOPE: construction-test
 #
 # Fail-closed verdicts in the containerlab backend.
