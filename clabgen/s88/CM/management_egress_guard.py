@@ -14,9 +14,7 @@ def render(input_data: Dict[str, Any]) -> List[str]:
     return [
         "nft add table inet clab_guard",
         "nft 'add chain inet clab_guard output { type filter hook output priority -300 ; policy accept ; }'",
-        "nft 'add chain inet clab_guard forward { type filter hook forward priority -300 ; policy drop ; }'",
+        "nft 'add chain inet clab_guard forward { type filter hook forward priority -300 ; policy accept ; }'",
         f'nft add rule inet clab_guard output oifname "{interface_name}" drop',
         f'nft add rule inet clab_guard forward oifname "{interface_name}" drop',
-        # Explicit catch-all for the traffic this guard does not block.
-        "nft add rule inet clab_guard forward accept",
     ]

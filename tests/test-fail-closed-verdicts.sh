@@ -63,31 +63,67 @@ if grep -rn --include='*.py' -E 'if .*get\("action"\)[[:space:]]*==[[:space:]]*"
 fi
 
 # --- 3. forward/input filter hooks default to drop ------------------------
-# A chain hooked with `priority mangle` carries mutation rules (MSS clamping),
-# not verdicts. nft only permits hooking a filter chain, so such a chain must be
-# `policy accept` or it would drop every packet it does not rewrite. That is a
-# passthrough, not a security default, so it is the one exemption.
-accept_hooks="$(
+# WHICH TABLE MAY DROP. nftables evaluates every base chain on a hook and a
+# `drop` verdict wins, while an `accept` verdict only ends that chain -- measured
+# in a netns:
+#
+#   aux policy accept + main policy drop   -> dropped   (the main chain decides)
+#   aux policy drop   + main policy accept -> dropped   (the aux chain kills
+#                                                        everything unmatched)
+#
+# So an AUXILIARY table's forward chain must be `policy accept`: it is a
+# passthrough that adds its own rules and lets the verdict-owning chain decide.
+# `policy drop` there silently drops every packet that chain does not itself
+# accept, which is an outage, not hardening -- measured on the cobalt HAT where
+# the DNS gateway's auxiliary chain was set to drop and the tenant lost ping, DNS
+# and cross-tenant resolution.
+#
+# The verdict-owning chain here is `inet filter forward`; that one must be
+# `policy drop`. `priority mangle` chains are mutation, not verdict, and must
+# accept.
+scan_out="$(
   python3 - "${clabgen_root}" <<'PYSCAN'
 import pathlib
 import re
 import sys
 
 root = pathlib.Path(sys.argv[1])
-pattern = re.compile(r"hook (forward|input).*policy accept")
-bad = []
+# The verdict-owning table. A forward chain anywhere else is auxiliary and must
+# accept, or its policy becomes an accidental default-deny for the whole host.
+# Per hook, the chain that owns the verdict. forward -> `inet fw` (it carries the
+# policy rules); input -> `inet filter` (no other input base chain exists).
+verdict_forward = re.compile(r"inet fw forward")
+verdict_input = re.compile(r"inet filter input")
+accept_hook = re.compile(r"hook (forward|input).*policy accept")
+drop_hook = re.compile(r"hook (forward|input).*policy drop")
+aux_accept = re.compile(r"inet (clab_guard|clab_dns_guard).*hook (forward|input).*policy accept")
+accept_problems = []
+drop_problems = []
 for path in sorted(root.rglob("*.py")):
     if "__pycache__" in path.parts:
         continue
     for number, line in enumerate(path.read_text().splitlines(), 1):
-        if pattern.search(line) and "priority mangle" not in line:
-            bad.append(f"{path}:{number}: {line.strip()}")
-print("\n".join(bad))
+        stripped = line.strip()
+        if "priority mangle" in stripped:
+            continue
+        is_verdict = verdict_forward.search(stripped) or verdict_input.search(stripped)
+        if accept_hook.search(stripped) and is_verdict:
+            accept_problems.append(f"{path}:{number}: verdict-owning chain accepts: {stripped}")
+        if drop_hook.search(stripped) and not is_verdict:
+            drop_problems.append(f"{path}:{number}: auxiliary chain drops: {stripped}")
+print("ACCEPT\n" + "\n".join(accept_problems))
+print("DROP\n" + "\n".join(drop_problems))
 PYSCAN
 )"
+accept_hooks="$(printf '%s\n' "${scan_out}" | sed -n '/^ACCEPT$/,/^DROP$/p' | sed '1d;$d')"
+drop_hooks="$(printf '%s\n' "${scan_out}" | sed -n '/^DROP$/,$p' | sed '1d')"
 if [[ -n "${accept_hooks}" ]]; then
   echo "${accept_hooks}" >&2
-  fail "a filter chain hooked on forward/input defaults to accept"
+  fail "the verdict-owning forward/input chain defaults to accept"
+fi
+if [[ -n "${drop_hooks}" ]]; then
+  echo "${drop_hooks}" >&2
+  fail "an auxiliary forward/input base chain defaults to drop, which drops every packet it does not itself accept"
 fi
 
-echo "PASS containerlab-fail-closed-verdicts: one fail-closed verdict mapping, no forward/input hook defaults to accept"
+echo "PASS containerlab-fail-closed-verdicts: one fail-closed verdict mapping; the verdict chain drops, auxiliary chains pass through"
