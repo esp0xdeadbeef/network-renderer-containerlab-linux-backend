@@ -71,7 +71,17 @@ start_worker() {
     export TMPDIR="${state_dir}/tmp"
     mkdir -p "${XDG_CACHE_HOME}" "${TMPDIR}"
     cd "${repo_root}"
-    stdbuf -oL -eL bash tests/FS-780-HDS-010-SDS-010-SMS-010.sh "$@"
+    # THE DISPATCHER TAKES A TRACE ID; THE EXAMPLES GO TO THE VM CASE.
+    #
+    # `tests/FS-780-HDS-010-SDS-010-SMS-010.sh` is the trace-bound dispatcher and
+    # requires an `FS-*-HDS-*-SDS-*-SMS-*` argument, so passing example names made
+    # every worker exit 2 before any VM started:
+    #
+    #   usage: tests/FS-780-HDS-010-SDS-010-SMS-010.sh <trace-id>
+    #   worker 2 exit status: 2
+    #
+    # The VM harness that consumes example names is the live case below.
+    stdbuf -oL -eL bash "tests/lib/FS-780-HDS-010-SDS-010-SMS-010/FS-780-HDS-010-SDS-010-SMS-010-vm-examples.sh" "$@"
   ) > "${log_file}" 2>&1 &
   pids+=("$!")
 }
