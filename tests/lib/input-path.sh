@@ -1,6 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# THE REPOSITORY'S OWN TEST TOOLS DO NOT DEPEND ON THE CALLER'S PATH.
+#
+# `flake-archive-offline` lives in `tests/lib/bin` and this file calls it by bare
+# name. `tests/run-one.sh` exports that directory, so every case started through
+# the runner finds it -- but `run-vm-example-matrix.sh` spawns its workers itself
+# and does not, so the VM harness lost the helper the moment it was launched:
+#
+#   tests: failed to evaluate flake inputs via flake-archive-offline
+#   tests/lib/input-path.sh: line 70: flake-archive-offline: command not found
+#
+# Resolving it from this file's own location makes the helper available to any
+# caller, which is the property the other suites rely on.
+if [[ -z "${_NRT_INPUT_PATH_BIN:-}" ]]; then
+  _nrt_input_path_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  if [[ -d "${_nrt_input_path_dir}/bin" ]]; then
+    PATH="${_nrt_input_path_dir}/bin:${PATH}"
+    export PATH
+  fi
+  _NRT_INPUT_PATH_BIN=1
+fi
+
 require_github_input_origin() {
   local input_name="$1"
   local input_origin
