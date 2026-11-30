@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-ID: RTM-GUARD-CLAB-FS-960-HDS-010-SDS-016-SMS-020-S88-IMPORT-GRAPH-COHERENCE-001
 # GAMP-SCOPE: software-module-test
 #
 # S88 IMPORT-GRAPH COHERENCE -- declarations compared against the dependency
