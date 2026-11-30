@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-SCOPE: live probe; starts QEMU VMs and containerlab nodes on a builder host, so it cannot run on a CI runner
 # GAMP-ID: FS-780-HDS-010-SDS-010-SMS-010
 set -euo pipefail
 
