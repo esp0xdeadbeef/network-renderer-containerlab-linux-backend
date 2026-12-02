@@ -210,11 +210,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796223720,
-        "narHash": "sha256-ekiia6fR+nnf/T4woX8nNUWkBsdh9/aQ1IS7Xjjztrk=",
+        "lastModified": 1796236302,
+        "narHash": "sha256-9QV/So72kg0QzF83aXHsLwAKjgDiwQypGt5xX/fhySU=",
         "owner": "esp0xdeadbeef",
         "repo": "network-control-plane-model",
-        "rev": "132083589140f53ef8b1c85d472f0984b1c7829e",
+        "rev": "ba2f863923736eec59c3a9f6308f5f5555051777",
         "type": "github"
       },
       "original": {
@@ -1555,11 +1555,11 @@
     },
     "nixpkgs_4": {
       "locked": {
-        "lastModified": 1795911899,
-        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
         "type": "github"
       },
       "original": {
