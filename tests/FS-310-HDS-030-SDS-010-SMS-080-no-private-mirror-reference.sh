@@ -10,9 +10,15 @@ repo_root="${SMS_TEST_REPO_ROOT:-$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-p
 workspace_root="${NETWORK_WORKSPACE_ROOT:-$(cd "${repo_root}/.." && pwd)}"
 
 # Every private repository name, assembled at runtime so this guard never
-# contains the literal it forbids. `network-codex-agent` was the first; the site
-# acceptance harness is private too and was missing, which is how a public GAMP
-# document came to cite it by name (measured 2026-11-21).
+# contains the literal it forbids. The agent-mirror repository was the first;
+# the site acceptance harness is private too and was missing from this list,
+# which is how a public GAMP document came to cite it by name (measured
+# 2026-11-21).
+#
+# THE GUARD IS NOT EXEMPT FROM ITS OWN RULE (FS-987-HDS-010-SDS-010-SMS-040:
+# "The guard that enforces this must not itself contain the literals it
+# forbids"). No path filter is applied to the scan below: if a future copy of
+# this file spells a forbidden name, the guard reports it like any other hit.
 private_name() {
   local head="$1" tail="$2"
   printf '%s-%s' "${head}" "${tail}"
@@ -54,8 +60,8 @@ for repository in "${repositories[@]}"; do
   # a note) as a violation CI would never see, and missed `flake.lock` entirely by
   # excluding `*.lock` -- a lock that pins a private repository carries its name in the URL.
   #
-  # Every copy of this guard is exempt by path component: the guard necessarily contains the
-  # literal it forbids, in the comment that records why the names are assembled at runtime.
+  # No path is exempt: this guard does not contain the literal it forbids, so a hit
+  # inside a guard copy is a real finding (the spec's second negative case).
   scan_repository() {
     local repository="$1" private="$2"
     if git -C "${repository}" rev-parse --git-dir >/dev/null 2>&1; then
@@ -71,7 +77,7 @@ for repository in "${repositories[@]}"; do
     for private in "${private_names[@]}"; do
       scan_repository "${repository}" "${private}" \
         | sed "s|^|${repository}/|" \
-        | awk -F: '{ path=$0; sub(/:[0-9]+:.*/, "", path); if (path !~ /(no-private-mirror-reference|public-tree-private-reference-boundary)/) print }' || true
+        || true
     done
   )
   if ((${#hits[@]} > 0)); then
