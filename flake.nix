@@ -118,20 +118,27 @@
         }@rendererInput:
         let
           validated = canonicalInput { inherit bundle platformBinding; };
+          # FS-172-HDS-020-SDS-010-SMS-010 / FS-310-HDS-040-SDS-010-SMS-102:
+          # this is the one production reader of the canonical site records.
+          # Forcing it here makes a bundle without them fail closed with
+          # CLAB_CANONICAL_FIELD_MISSING instead of rendering an empty site set.
+          canonicalSiteRecords = (import ./lib/boundary/canonical-input.nix { }).siteRecords bundle;
           forwarded = builtins.removeAttrs rendererInput [
             "bundle"
             "platformBinding"
           ];
         in
-        clabHostModule (
-          forwarded
-          // {
-            rendererInputJsonPath = builtins.toFile
-              "clab-canonical-bundle-${rendererInput.hostName or "clab"}.json"
-              (builtins.toJSON bundle);
-            canonicalBundleIdentity = validated.bundleIdentity;
-            canonicalBindingIdentity = validated.bindingIdentity;
-          }
+        builtins.seq canonicalSiteRecords (
+          clabHostModule (
+            forwarded
+            // {
+              rendererInputJsonPath = builtins.toFile
+                "clab-canonical-bundle-${rendererInput.hostName or "clab"}.json"
+                (builtins.toJSON bundle);
+              canonicalBundleIdentity = validated.bundleIdentity;
+              canonicalBindingIdentity = validated.bindingIdentity;
+            }
+          )
         );
 
       rendererLib = {
