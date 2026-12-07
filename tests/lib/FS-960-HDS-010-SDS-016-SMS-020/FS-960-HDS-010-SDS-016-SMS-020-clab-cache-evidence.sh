@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-SCOPE: software-module-test (construction-only where noted; no live lab)
 set -euo pipefail
 
 repo_root="${SMS_TEST_REPO_ROOT:-$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)}"

@@ -197,6 +197,18 @@ failures=0
 # ---------------------------------------------------------------------------
 evidence_file="$(run_build cache-absent absent)"
 
+# The evidence JSON saying cacheSaved=true is not proof that the artifact was
+# written. The caller/readiness path consumes the tar itself, so require it.
+cache_absent_tar="${tmp_dir}/cache-absent/cache/clab-frr-plus-tooling-contract-key-cache-absent.tar"
+[[ -s "${cache_absent_tar}" ]] || {
+  echo "FAIL test1: cache-absent build reported cacheSaved but wrote no cache tar: ${cache_absent_tar}" >&2
+  exit 1
+}
+[[ -s "${cache_absent_tar}.image-id" ]] || {
+  echo "FAIL test1: cache-absent build wrote no cache image-id: ${cache_absent_tar}.image-id" >&2
+  exit 1
+}
+
 python3 - "${evidence_file}" "absent" <<'PY'
 import json, sys
 from pathlib import Path
