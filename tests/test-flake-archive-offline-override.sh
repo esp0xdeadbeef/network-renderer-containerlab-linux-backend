@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-ID: RTM-GUARD-CLAB-FLAKE-ARCHIVE-OFFLINE-OVERRIDE-001
 set -euo pipefail
 # GAMP-SCOPE: runner-only; not SMT acceptance evidence
 #

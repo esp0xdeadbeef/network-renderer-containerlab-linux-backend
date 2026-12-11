@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-ID: RTM-GUARD-CLAB-DISCOVER-TESTS-NO-HELPER-COPIES-001
 # GAMP-SCOPE: runner-only discovery guard; not SMT acceptance evidence
 #
 # A COPY OF A TOOL IS NOT A TEST.

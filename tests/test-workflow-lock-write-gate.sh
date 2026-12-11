@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-ID: RTM-GUARD-CLAB-WORKFLOW-LOCK-WRITE-GATE-001
 set -euo pipefail
 # GAMP-SCOPE: runner-only; not SMT acceptance evidence
 #

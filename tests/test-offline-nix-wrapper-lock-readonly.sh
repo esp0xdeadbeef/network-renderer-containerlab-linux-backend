@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-ID: RTM-GUARD-CLAB-OFFLINE-NIX-WRAPPER-LOCK-READONLY-001
 set -euo pipefail
 # GAMP-SCOPE: runner-only; not SMT acceptance evidence
 #
