@@ -1,11 +1,14 @@
 # S88 test integrity manifest -- generated, not hand-edited.
-# PROTECTED-COUNT: 4
+# PROTECTED-COUNT: 7
 #
 # Format: <sha256>  <path relative to the repository root>.
 # A change to a protected test must change this file in the same commit,
 # so the change is reviewed instead of landing quietly. See
 # tests/test-s88-test-integrity.sh for what this does and does not detect.
+21881172dffa3eae2d287d5fd54e3b898168bf5c1fd8fbb3bff95d2133c555b5  tests/FS-320-HDS-010-SDS-010-SMS-020-runtime-interface-mapping-s88-test-integrity.sh
+0fbfe83ffb2f6fd7ac61db25fbf7f9158f9357b05e0cbaa673fc39b6f72363cf  tests/FS-320-HDS-010-SDS-010-SMS-020-s88-test-integrity.sh
 29e5ab9f8be63b48e5f31678fdfbfe99ce39b39a563fe02c0f72e39f08ddfd94  tests/FS-460-HDS-010-SDS-010-SMS-010-s88-import-graph-coherence.sh
 284fac9cfd9cb2d931ff2d7e2d2ea19ad8a50ffcccffd195ae2593c923171b53  tests/FS-960-HDS-010-SDS-016-SMS-020-clab-cache-evidence-s88-import-graph-coherence.sh
 0475f98ab26d7dded5a2bbabb84286d8ee5380bb278e1d852d763fa66038ee54  tests/FS-960-HDS-010-SDS-016-SMS-020-s88-import-graph-coherence.sh
+578746e0c0d3268ab16a075f00c80d8d7f2d1586f274fa1262c9129efde14d7b  tests/test-s88-manifest-coverage.sh
 8a619c03b402de3338a31446a7bf29de3279512b6eec105f2815449f4446586d  tests/test-s88-test-integrity.sh
