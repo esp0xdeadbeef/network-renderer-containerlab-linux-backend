@@ -63,11 +63,22 @@ for repository in "${repositories[@]}"; do
   #
   # No path is exempt: this guard does not contain the literal it forbids, so a hit
   # inside a guard copy is a real finding (the spec's second negative case).
+  # RUN THE SEARCH IN THE REPOSITORY, NOT IN THE CALLER.
+  #
+  # `git ls-files` emits paths relative to the sibling, so running `rg` from
+  # this repository's working directory makes every sibling path resolve to a
+  # file that does not exist here. `--no-messages` hides those misses, and the
+  # guard reports PASS after reading only its own checkout -- the same weakened
+  # assertion that hid the private name in run 46200038849 until CI checked out
+  # the pinned sibling. Keep the listing and the search in one subshell.
   scan_repository() {
     local repository="$1" private="$2"
     if git -C "${repository}" rev-parse --git-dir >/dev/null 2>&1; then
-      ( cd "${repository}" && git ls-files -z ) \
-        | xargs -0 -r "${RG:-rg}" -n --no-messages --fixed-strings -- "${private}" --
+      (
+        cd "${repository}" || exit 1
+        git ls-files -z \
+          | xargs -0 -r "${RG:-rg}" -n --no-messages --fixed-strings -- "${private}" --
+      )
     else
       "${RG:-rg}" -n --hidden --no-messages --glob '!**/.git/**' \
         --fixed-strings -- "${private}" "${repository}" || true
