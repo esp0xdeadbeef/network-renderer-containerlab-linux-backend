@@ -7,7 +7,12 @@ set -euo pipefail
 # the path-input-override rule observable. It lives in the workflow YAML, so the
 # only thing exercising it until now was a real CI run.
 #
-# Two spellings of a lock write were invisible to that gate:
+# The same invariant has a second run-time owner: the flake-drift gate's
+# `Assert the drift gate left flake.lock as committed` step. That job rewrote the
+# tracked lock in run 46285581792 with a bare `nix flake update`, so its checkout
+# is asserted directly instead of trusting only the static command gate.
+#
+# Two spellings of a lock write were invisible to the test gate:
 #
 #   * `git diff -- flake.lock` compares the worktree with the INDEX, so a test
 #     that staged a rewritten lock was reported as clean;
@@ -15,9 +20,9 @@ set -euo pipefail
 #     repositories in this fleet gitignore flake.lock at some revisions, so a
 #     lock generated in such a sibling checkout was reported as clean too.
 #
-# This extracts the step from the owning workflow and runs it against scratch
-# git checkouts. No nix process and no network are needed: the assertion is
-# about git state, which is the layer that owns the check.
+# This extracts both steps from the owning workflow and runs them against
+# scratch git checkouts. No nix process and no network are needed: the assertion
+# is about git state, which is the layer that owns the check.
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 workflow="${repo_root}/.github/workflows/tests-matrix.yml"
@@ -25,23 +30,31 @@ workflow="${repo_root}/.github/workflows/tests-matrix.yml"
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "${tmp_dir}"' EXIT
 
-check="${tmp_dir}/check-lock.sh"
-python3 - "${workflow}" "${check}" <<'PY'
+check_test="${tmp_dir}/check-test-lock.sh"
+check_drift="${tmp_dir}/check-drift-lock.sh"
+python3 - "${workflow}" "${tmp_dir}" <<'PY'
 import pathlib
 import re
 import sys
 import textwrap
 
-workflow, out = map(pathlib.Path, sys.argv[1:3])
+workflow, out_dir = map(pathlib.Path, sys.argv[1:3])
 lines = workflow.read_text().splitlines()
-target = '      - name: "Assert no test rewrote a flake.lock"'
-try:
-    start = lines.index(target)
-except ValueError:
-    raise SystemExit(
-        "cannot find the post-run flake.lock assertion in "
-        ".github/workflows/tests-matrix.yml"
-    )
+
+# THE ASSERTION LIVES IN TWO LAYERS. The test job checks the checkout after the
+# suites; the drift gate checks the job that wrote the tracked lock in run
+# 46285581792. Both are extracted so a change to either YAML block is exercised,
+# not only the copy under tests/.
+targets = {
+    "test": (
+        '      - name: "Assert no test rewrote a flake.lock"',
+        "the post-run test assertion",
+    ),
+    "drift": (
+        '      - name: "Assert the drift gate left flake.lock as committed"',
+        "the drift gate's post-run assertion",
+    ),
+}
 
 # LINE PARSE, NOT A REGEX OVER THE FILE. The previous pattern combined a lazy
 # `.*?` with an end-of-input lookahead, which backtracks exponentially as the
@@ -49,25 +62,35 @@ except ValueError:
 def is_boundary(line):
     return line.startswith('      - name:') or re.match(r'^  [a-z][a-z-]*:', line)
 
-run_at = None
-for i in range(start + 1, len(lines)):
-    if lines[i] == '        run: |':
-        run_at = i
-        break
-    if is_boundary(lines[i]):
-        break
-if run_at is None:
-    raise SystemExit(
-        "cannot find the run block of the post-run flake.lock assertion in "
-        ".github/workflows/tests-matrix.yml"
-    )
+for label, (target, description) in targets.items():
+    try:
+        start = lines.index(target)
+    except ValueError:
+        raise SystemExit(
+            f"cannot find {description} in .github/workflows/tests-matrix.yml"
+        )
 
-end = len(lines)
-for i in range(run_at + 1, len(lines)):
-    if is_boundary(lines[i]):
-        end = i
-        break
-out.write_text(textwrap.dedent("\n".join(lines[run_at + 1:end])) + "\n")
+    run_at = None
+    for i in range(start + 1, len(lines)):
+        if lines[i] == '        run: |':
+            run_at = i
+            break
+        if is_boundary(lines[i]):
+            break
+    if run_at is None:
+        raise SystemExit(
+            f"cannot find the run block of {description} in "
+            ".github/workflows/tests-matrix.yml"
+        )
+
+    end = len(lines)
+    for i in range(run_at + 1, len(lines)):
+        if is_boundary(lines[i]):
+            end = i
+            break
+    (out_dir / f"check-{label}-lock.sh").write_text(
+        textwrap.dedent("\n".join(lines[run_at + 1:end])) + "\n"
+    )
 PY
 
 workspace="${tmp_dir}/workspace"
@@ -94,7 +117,7 @@ reset_repos() {
 }
 
 run_check() {
-  local label="$1" expected="$2"
+  local check="$1" label="$2" expected="$3"
   local rc
   set +e
   GITHUB_WORKSPACE="${main}" bash "${check}" >"${tmp_dir}/output" 2>&1
@@ -106,8 +129,8 @@ run_check() {
       sed 's/^/  /' "${tmp_dir}/output" >&2
       exit 1
     fi
-    grep -q '^PASS LOCK-READONLY' "${tmp_dir}/output" || {
-      echo "FAIL lock-readonly ${label}: no PASS LOCK-READONLY line" >&2
+    grep -qE '^PASS (LOCK-READONLY|DRIFT-LOCK-READONLY)' "${tmp_dir}/output" || {
+      echo "FAIL lock-readonly ${label}: no PASS lock-readonly line" >&2
       sed 's/^/  /' "${tmp_dir}/output" >&2
       exit 1
     }
@@ -117,7 +140,7 @@ run_check() {
       sed 's/^/  /' "${tmp_dir}/output" >&2
       exit 1
     fi
-    grep -q 'a test wrote flake.lock' "${tmp_dir}/output" || {
+    grep -qE '(a test|the drift gate) wrote flake\.lock' "${tmp_dir}/output" || {
       echo "FAIL lock-readonly ${label}: failure did not come from the lock assertion" >&2
       sed 's/^/  /' "${tmp_dir}/output" >&2
       exit 1
@@ -125,34 +148,42 @@ run_check() {
   fi
 }
 
+# BOTH LAYERS SEE THE SAME FIXTURES. A lock write the test gate catches but the
+# drift gate misses (or the reverse) is a hole in the layer that did not catch it.
+run_both() {
+  local label="$1" expected="$2"
+  run_check "${check_test}" "test: ${label}" "${expected}"
+  run_check "${check_drift}" "drift: ${label}" "${expected}"
+}
+
 reset_repos
-run_check "clean checkouts" pass
+run_both "clean checkouts" pass
 
 printf '%s\n' '{"nodes":{"worktree":{}}}' >"${main}/flake.lock"
-run_check "unstaged tracked lock" fail
+run_both "unstaged tracked lock" fail
 git -C "${main}" checkout -q HEAD -- flake.lock
 
 printf '%s\n' '{"nodes":{"staged":{}}}' >"${main}/flake.lock"
 git -C "${main}" add flake.lock
-run_check "staged tracked lock" fail
+run_both "staged tracked lock" fail
 git -C "${main}" reset -q HEAD -- flake.lock
 git -C "${main}" checkout -q HEAD -- flake.lock
 
 # A fixture flake is a flake too. A root-only pathspec misses a lock written
 # beside a nested flake, which is exactly where an override-input path can point.
 printf '%s\n' '{"nodes":{"nested-worktree":{}}}' >"${main}/tests/fixtures/nested/flake.lock"
-run_check "nested tracked lock" fail
+run_both "nested tracked lock" fail
 git -C "${main}" checkout -q HEAD -- tests/fixtures/nested/flake.lock
 
 printf '%s\n' '{"nodes":{"ignored":{}}}' >"${sibling}/flake.lock"
-run_check "untracked ignored sibling lock" fail
+run_both "untracked ignored sibling lock" fail
 rm -f "${sibling}/flake.lock"
 
 mkdir -p "${sibling}/tests/fixtures/nested"
 printf '%s\n' '{"nodes":{"ignored-nested":{}}}' >"${sibling}/tests/fixtures/nested/flake.lock"
-run_check "untracked ignored nested sibling lock" fail
+run_both "untracked ignored nested sibling lock" fail
 rm -f "${sibling}/tests/fixtures/nested/flake.lock"
 
-run_check "clean checkouts after recovery" pass
+run_both "clean checkouts after recovery" pass
 
-echo "PASS lock-readonly assertion rejects staged and ignored lock writes"
+echo "PASS lock-readonly assertion: test and drift gates reject staged and ignored lock writes"

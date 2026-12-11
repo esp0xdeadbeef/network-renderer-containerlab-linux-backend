@@ -682,6 +682,55 @@ jobs:
             --reference-lock-file "${RUNNER_TEMP}/flake-today.lock" \
             --no-build -L --show-trace
 
+      # RUN 46285581792 IS WHY THIS IS ASSERTED AT RUN TIME, NOT ONLY IN THE
+      # STATIC GATE. That run's drift job ran a bare `nix flake update`, rewrote
+      # the tracked flake.lock, and then evaluated the modified checkout. The
+      # log records both halves: `warning: updating lock file ...` and `Git tree
+      # ... is dirty`. The static gate refuses the spellings it can prove and
+      # `Refresh the pins` now writes RUNNER_TEMP, but the invariant is about the
+      # checkout after the job. A wrapper, variable indirection, or future step
+      # the scanner cannot parse must still fail here, before `list` schedules a
+      # single test. Same evidence as the test jobs' post-run assertion, taken at
+      # the job that owns the write.
+      - name: "Assert the drift gate left flake.lock as committed"
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          failures=0
+          workspace="$(dirname "$GITHUB_WORKSPACE")"
+          # EVERY LOCK, NOT ONLY THE CHECKOUT ROOT: a fixture flake under
+          # tests/fixtures can be evaluated with a path override too, and the
+          # root-only pathspec reports that write as clean.
+          lock_pathspec=':(glob)**/flake.lock'
+          check_lock() {
+            local repo="$1" label="$2"
+            [[ -d "${repo}/.git" ]] || return 0
+            if ! git -C "${repo}" diff --quiet HEAD -- "${lock_pathspec}" 2>/dev/null; then
+              echo "::error file=${label}::${label}: the drift gate rewrote a tracked flake.lock"
+              git -C "${repo}" diff --name-only HEAD -- "${lock_pathspec}" 2>/dev/null \
+                | sed 's/^/  rewritten: /' || true
+              git -C "${repo}" diff HEAD -- "${lock_pathspec}" | head -60 || true
+              failures=$((failures + 1))
+            fi
+            if [[ -n "$(git -C "${repo}" ls-files --others -- "${lock_pathspec}" 2>/dev/null)" ]]; then
+              echo "::error file=${label}::${label}: the drift gate created an untracked flake.lock"
+              git -C "${repo}" ls-files --others -- "${lock_pathspec}" 2>/dev/null \
+                | sed 's/^/  created: /' || true
+              failures=$((failures + 1))
+            fi
+          }
+          check_lock "$GITHUB_WORKSPACE" "$(basename "$GITHUB_WORKSPACE")"
+          for repo in "${workspace}"/network-*; do
+            [[ -d "${repo}" ]] || continue
+            check_lock "${repo}" "$(basename "${repo}")"
+          done
+          if (( failures != 0 )); then
+            echo "::error::the drift gate wrote flake.lock; refresh and evaluate must use a scratch lock and --no-write-lock-file"
+            exit 1
+          fi
+          echo "PASS DRIFT-LOCK-READONLY: the drift gate left every flake.lock as committed"
+
   list:
     name: "list tests"
     env:
