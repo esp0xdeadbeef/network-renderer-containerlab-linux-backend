@@ -136,6 +136,20 @@ def _dedupe_table_routes(rendered: Dict[str, Any]) -> Dict[str, Any]:
                             f"(one authority, one next-hop set)",
                             file=sys.stderr,
                         )
+                        # A duplicate table route can be the final line of a
+                        # multiline `sh -eu -c '...'` command, where the line
+                        # also carries the closing quote. Dropping the line
+                        # must not strip that quote and splice the command into
+                        # the next one; keep the quote as its own continuation
+                        # line so the remaining command stays syntactically
+                        # closed. Inner single quotes are escaped by the bundle
+                        # wrapper as `'"'"'`; a bare `'` would close the outer
+                        # wrapper quote instead.
+                        escaped_single_quote = "'\"'\"'"
+                        if line.endswith(escaped_single_quote):
+                            kept.append(escaped_single_quote)
+                        elif line.endswith("'"):
+                            kept.append("'")
                         continue
                     seen.add(key)
                 kept.append(line)

@@ -91,7 +91,12 @@ def _match_suffix(match: Dict[str, Any], family: int) -> str | None:
             raise ValueError("IPv6 ICMP match cannot be rendered for IPv4")
         return " meta l4proto icmpv6"
     if proto_text:
-        return f" {proto_text}{dports}"
+        if dports:
+            return f" {proto_text}{dports}"
+        # A protocol name is not a complete nftables match on its own.
+        # `tcp counter accept` is a syntax error; `meta l4proto tcp` is
+        # the protocol-only predicate.
+        return f" meta l4proto {proto_text}"
     return dports
 
 
