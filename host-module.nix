@@ -176,11 +176,11 @@ let
         fi
         cp "$bootstrap_json" "$work_dir/canonical-bundle.json"
         cp "$bootstrap_json" "$artifact_dir/canonical-bundle.json"
-        # The route-materialization artifact consumes the bundle's canonical route
-        # set (`network.data.canonicalRoutes`), not the plain control-plane model:
-        # the same facts, published as canonical content (FS-310,
-        # RR_RAW_CPM_INPUT).
-        jq -S '{ network: { data: { canonicalRoutes: .network.data.canonicalRoutes } } }' \
+        # The route-materialization artifact consumes the released bundle's
+        # canonical route set (`canonical.canonicalRoutes`), not `network.data`
+        # (the producer CPM carried beside it) and not a reconstructed route set
+        # (FS-310, RR_RAW_CPM_INPUT).
+        jq -S '{ canonical: { canonicalRoutes: .canonical.canonicalRoutes } }' \
           "$bootstrap_json" > "$work_dir/canonical-routes.json"
 
         phase="render"

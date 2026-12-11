@@ -339,7 +339,7 @@
         assert accepted.bundleIdentity == bundle.bundleIdentity;
         # No assertion on the accepted producer envelope: reading it is exactly
         # the plain-model consumption RR_RAW_CPM_INPUT forbids, and the renderer
-        # now takes routes from `network.data.canonicalRoutes` and interface
+        # now takes routes from `canonical.canonicalRoutes` and interface
         # identity from `network.data.canonicalInterfaces` instead. The bundle
         # identity assertion above is what the renderer actually relies on.
         assert rawRejected;

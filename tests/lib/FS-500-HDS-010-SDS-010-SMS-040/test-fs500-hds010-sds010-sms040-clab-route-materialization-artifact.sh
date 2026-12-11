@@ -12,9 +12,8 @@ output="${tmpdir}/clab-route-materialization.json"
 
 cat >"${fixture}" <<'JSON'
 {
-  "network": {
-    "data": {
-      "canonicalRoutes": [
+  "canonical": {
+    "canonicalRoutes": [
         {
           "target": "esp0xdeadbeef-site-b-clab-router-a",
           "interface": "p2p-ab",
@@ -113,8 +112,7 @@ cat >"${fixture}" <<'JSON'
           "kind": "internal-reachability",
           "deploymentHost": "s-router-nixos"
         }
-      ]
-    }
+    ]
   }
 }
 
@@ -196,6 +194,8 @@ route_artifact = "clabgen.s88.CM.route_materialization_artifact"
 assert bundle_work_copy in host_module, "host module must materialize the released canonical bundle"
 assert bundle_artifact_copy in host_module, "host module must publish the released canonical bundle artifact"
 assert route_projection in host_module, "host module must derive the route projection from the released bundle"
+assert '.canonical.canonicalRoutes' in host_module, "host module must read the canonical route collection"
+assert '.network.data.canonicalRoutes' not in host_module, "host module must not read the producer CPM subtree for routes"
 assert 'cp "$cpm_json"' not in host_module, "host module must not publish a raw CPM payload"
 assert ".forwardingOut" not in host_module, "CPM forwarding internals are not renderer artifacts"
 assert ".compilerOut" not in host_module, "CPM compiler internals are not renderer artifacts"

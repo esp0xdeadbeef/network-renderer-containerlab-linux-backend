@@ -29,15 +29,14 @@ def _placement_host(runtime_target: Dict[str, Any]) -> str | None:
 def _load_routes(control_plane: Dict[str, Any]) -> List[Dict[str, Any]]:
     """The canonical route set the bundle publishes.
 
-    `network.data.canonicalRoutes` is the producer's flat, deduplicated route
+    `canonical.canonicalRoutes` is the released bundle's flat, deduplicated route
     set (target, interface, family, destination, gateway, table, metric, kind).
     Reading it keeps this artifact off the plain control-plane model: the bundle
     is the input, and the canonical collection is the semantic content
     (FS-310, RR_RAW_CPM_INPUT).
     """
-    network = _dict(control_plane.get("network"))
-    data = _dict(network.get("data"))
-    routes = data.get("canonicalRoutes")
+    canonical = _dict(control_plane.get("canonical"))
+    routes = canonical.get("canonicalRoutes")
     if not isinstance(routes, list):
         raise ValueError(
             "FS-310: the bundle carries no canonicalRoutes; the renderer must not "
