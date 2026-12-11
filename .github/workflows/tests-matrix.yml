@@ -565,6 +565,50 @@ jobs:
       - name: "Check flake outputs (committed pins)"
         run: nix flake check --no-write-lock-file --no-build -L --show-trace
 
+      # THE COMMITTED-PINS GATE IS A LOCK OWNER TOO. Run 46283695906's drift
+      # job wrote the tracked lock and then evaluated it; that job is asserted
+      # separately below, but this job runs the other `nix flake check` in the
+      # workflow and must make the same guarantee. The flag above is the static
+      # spelling; this is the run-time evidence that the checkout is unchanged.
+      - name: "Assert the committed-pins gate left flake.lock as committed"
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          failures=0
+          workspace="$(dirname "$GITHUB_WORKSPACE")"
+          # EVERY LOCK, NOT ONLY THE CHECKOUT ROOT: a fixture flake under
+          # tests/fixtures can be evaluated with a path override too, and the
+          # root-only pathspec reports that write as clean.
+          lock_pathspec=':(glob)**/flake.lock'
+          check_lock() {
+            local repo="$1" label="$2"
+            [[ -d "${repo}/.git" ]] || return 0
+            if ! git -C "${repo}" diff --quiet HEAD -- "${lock_pathspec}" 2>/dev/null; then
+              echo "::error file=${label}::${label}: the committed-pins gate rewrote a tracked flake.lock"
+              git -C "${repo}" diff --name-only HEAD -- "${lock_pathspec}" 2>/dev/null \
+                | sed 's/^/  rewritten: /' || true
+              git -C "${repo}" diff HEAD -- "${lock_pathspec}" | head -60 || true
+              failures=$((failures + 1))
+            fi
+            if [[ -n "$(git -C "${repo}" ls-files --others -- "${lock_pathspec}" 2>/dev/null)" ]]; then
+              echo "::error file=${label}::${label}: the committed-pins gate created an untracked flake.lock"
+              git -C "${repo}" ls-files --others -- "${lock_pathspec}" 2>/dev/null \
+                | sed 's/^/  created: /' || true
+              failures=$((failures + 1))
+            fi
+          }
+          check_lock "$GITHUB_WORKSPACE" "$(basename "$GITHUB_WORKSPACE")"
+          for repo in "${workspace}"/network-*; do
+            [[ -d "${repo}" ]] || continue
+            check_lock "${repo}" "$(basename "${repo}")"
+          done
+          if (( failures != 0 )); then
+            echo "::error::the committed-pins gate wrote flake.lock; evaluation must use --no-write-lock-file"
+            exit 1
+          fi
+          echo "PASS COMMITTED-PINS-LOCK-READONLY: the committed-pins gate left every flake.lock as committed"
+
   # Drift is a GATE.
   #
   # This job updates every input and evaluates against the fleet as it is on main
