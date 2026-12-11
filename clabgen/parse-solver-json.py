@@ -125,7 +125,21 @@ def _dedupe_table_routes(rendered: Dict[str, Any]) -> Dict[str, Any]:
                 new_bundles.append(bundle)
                 continue
             kept = []
+            escaped_single_quote = "'\"'\"'"
+            inside_route_script = False
             for line in bundle.split("\n"):
+                stripped = line.lstrip()
+                # `linux_routes` and the protected-runtime firewall renderer
+                # emit multiline `sh -eu -c '...'` blocks. The bundle wrapper
+                # escapes their inner quotes as `'"'"'`; a single-line
+                # `sh -c '...'` command also ends with that sequence, so track
+                # whether the current line is inside a multiline block rather
+                # than treating every trailing quote as a block close.
+                starts_route_script = stripped.startswith("sh -eu -c ")
+                closes_route_script = line.endswith(escaped_single_quote)
+                if starts_route_script and not closes_route_script:
+                    inside_route_script = True
+
                 key = _table_route_key(line)
                 if key is not None:
                     family, table, dst = key
@@ -139,20 +153,19 @@ def _dedupe_table_routes(rendered: Dict[str, Any]) -> Dict[str, Any]:
                         # A duplicate table route can be the final line of a
                         # multiline `sh -eu -c '...'` command, where the line
                         # also carries the closing quote. Dropping the line
-                        # must not strip that quote and splice the command into
-                        # the next one; keep the quote as its own continuation
-                        # line so the remaining command stays syntactically
-                        # closed. Inner single quotes are escaped by the bundle
-                        # wrapper as `'"'"'`; a bare `'` would close the outer
-                        # wrapper quote instead.
-                        escaped_single_quote = "'\"'\"'"
-                        if line.endswith(escaped_single_quote):
+                        # must keep that quote, but only when it closes the
+                        # multiline block; a dropped single-line `sh -c '...'`
+                        # is complete on its own and must not leave a stray
+                        # quote behind.
+                        if inside_route_script and closes_route_script:
                             kept.append(escaped_single_quote)
-                        elif line.endswith("'"):
-                            kept.append("'")
+                        if closes_route_script:
+                            inside_route_script = False
                         continue
                     seen.add(key)
                 kept.append(line)
+                if closes_route_script:
+                    inside_route_script = False
             if any(line.strip() for line in kept):
                 new_bundles.append("\n".join(kept))
         node["exec"] = new_bundles
