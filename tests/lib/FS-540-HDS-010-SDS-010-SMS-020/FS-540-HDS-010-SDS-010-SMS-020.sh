@@ -13,7 +13,7 @@ fail() {
 	exit 1
 }
 
-REPO_ROOT="${repo_root}" nix eval --impure --json --expr '
+REPO_ROOT="${repo_root}" nix eval --no-write-lock-file --impure --json --expr '
   let
     renderer = builtins.getFlake (toString (builtins.getEnv "REPO_ROOT"));
     system = builtins.currentSystem;
@@ -93,7 +93,7 @@ jq '.inventory' "${tmp_dir}/canonical-input.json" >"${tmp_dir}/inventory.json"
 # FS-310-HDS-040-SDS-010-SMS-100: the renderer consumes the released bundle,
 # never the raw control-plane payload.
 REPO_ROOT="${repo_root}" CPM_JSON="${tmp_dir}/cpm.json" BUNDLE_OUT="${tmp_dir}/bundle.json" \
-	nix eval --impure --json --expr '
+	nix eval --no-write-lock-file --impure --json --expr '
 	  let
 	    flake = builtins.getFlake ("path:" + builtins.getEnv "REPO_ROOT");
 	    cpm = builtins.fromJSON (builtins.readFile (builtins.getEnv "CPM_JSON"));

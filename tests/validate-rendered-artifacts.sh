@@ -125,7 +125,7 @@ validation_json="$(
   BRIDGES_FILE="${bridges_file}" \
   CLAB_VM_BRIDGES_FILE="${bridges_file}" \
   VM_NIX_FILE="${repo_root}/vm.nix" \
-  nix eval --impure --json --expr '
+  nix eval --no-write-lock-file --impure --json --expr '
     let
       repoRoot = builtins.getEnv "REPO_ROOT";
       bridgesPath = builtins.toPath (builtins.getEnv "BRIDGES_FILE");

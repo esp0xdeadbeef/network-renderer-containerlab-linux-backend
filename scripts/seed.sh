@@ -51,7 +51,7 @@ resolve_flake_input_path() {
 
   flake-archive-offline --json "path:${repo_root}" >"${archive_json}"
 
-  INPUT_NAME="${input_name}" ARCHIVE_JSON="${archive_json}" nix eval --impure --raw --expr '
+  INPUT_NAME="${input_name}" ARCHIVE_JSON="${archive_json}" nix eval --no-write-lock-file --impure --raw --expr '
     let
       archived = builtins.fromJSON (builtins.readFile (builtins.getEnv "ARCHIVE_JSON"));
       name = builtins.getEnv "INPUT_NAME";
@@ -108,7 +108,7 @@ seed_one() {
   echo "  inventory: ${inventory}"
 
   # Run the full pipeline: compiler -> NFM -> CPM -> emit CPM JSON
-  nix eval --impure --json --expr "
+  nix eval --no-write-lock-file --impure --json --expr "
     let
       flake = builtins.getFlake \"path:${cpm_path}\";
       lib = flake.lib.\"\${builtins.currentSystem}\";

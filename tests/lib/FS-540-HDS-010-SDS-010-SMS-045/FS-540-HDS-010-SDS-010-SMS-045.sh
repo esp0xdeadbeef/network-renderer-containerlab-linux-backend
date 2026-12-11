@@ -12,7 +12,7 @@ trap 'rm -rf "${tmp_dir}"' EXIT
 # included) and stays pinned by flake.lock.
 flake_ref="$(realpath "${repo_root}")"
 
-nix eval --json --impure --expr '
+nix eval --no-write-lock-file --json --impure --expr '
 let
   flake = builtins.getFlake ("path:'"${flake_ref}"'");
   cpmFlake = flake.inputs.network-control-plane-model;
@@ -27,7 +27,7 @@ let
 in built.control_plane_model
 ' >"${tmp_dir}/cpm.json"
 
-nix eval --json --impure --expr '
+nix eval --no-write-lock-file --json --impure --expr '
 let
   flake = builtins.getFlake ("path:'"${flake_ref}"'");
 in

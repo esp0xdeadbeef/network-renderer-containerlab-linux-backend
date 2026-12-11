@@ -235,7 +235,7 @@ nix shell --inputs-from "${repo_root}" nixpkgs#nftables nixpkgs#util-linux --com
 
 helper="${repo_root}/docker-clab-frr-plus-tooling/protected-ipv6-materializer.py"
 
-REPO_ROOT="${repo_root}" nix eval --impure --json --expr '
+REPO_ROOT="${repo_root}" nix eval --no-write-lock-file --impure --json --expr '
   let
     flake = builtins.getFlake ("path:" + builtins.getEnv "REPO_ROOT");
     system = builtins.currentSystem;
@@ -249,7 +249,7 @@ REPO_ROOT="${repo_root}" nix eval --impure --json --expr '
   { inherit (cpm) control_plane_model; }
 ' >"${tmp_dir}/cpm.json"
 
-REPO_ROOT="${repo_root}" nix eval --impure --json --expr '
+REPO_ROOT="${repo_root}" nix eval --no-write-lock-file --impure --json --expr '
   let
     flake = builtins.getFlake ("path:" + builtins.getEnv "REPO_ROOT");
     row = flake.inputs.network-labs.outPath + "/GAMP/SMT/FS-230-HDS-010-SDS-010-SMS-040";

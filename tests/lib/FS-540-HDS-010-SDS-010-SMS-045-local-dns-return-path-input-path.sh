@@ -6,7 +6,7 @@ require_github_input_origin() {
   local input_origin
   input_origin="$(
     INPUT_NAME="${input_name}" FLAKE_LOCK="${repo_root}/flake.lock" \
-    nix eval --impure --raw --expr '
+    nix eval --no-write-lock-file --impure --raw --expr '
       let
         lock = builtins.fromJSON (builtins.readFile (builtins.getEnv "FLAKE_LOCK"));
         name = builtins.getEnv "INPUT_NAME";
@@ -88,7 +88,7 @@ resolve_input_path() {
 
   input_path="$(
     INPUT_NAME="${input_name}" ARCHIVE_JSON="${archive_json}" \
-    nix eval --impure --raw --expr '
+    nix eval --no-write-lock-file --impure --raw --expr '
       let
         archived = builtins.fromJSON (builtins.readFile (builtins.getEnv "ARCHIVE_JSON"));
         name = builtins.getEnv "INPUT_NAME";

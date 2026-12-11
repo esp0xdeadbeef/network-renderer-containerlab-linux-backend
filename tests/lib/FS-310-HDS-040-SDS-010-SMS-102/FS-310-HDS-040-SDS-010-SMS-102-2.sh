@@ -393,7 +393,7 @@ fixture = r'''
 # The released schema set is the one the containerlab input graph carries.
 identity_expr = fixture + "{ released = bundle.validation.schemaSetIdentity; pinned = schema.lib.schemaSetIdentity; }"
 proc = subprocess.run(
-    ["nix", "eval", "--impure", "--json", "--expr", identity_expr],
+    ["nix", "eval", "--no-write-lock-file", "--impure", "--json", "--expr", identity_expr],
     cwd=str(repo),
     capture_output=True,
     text=True,
@@ -417,7 +417,7 @@ cases = {
 
 for label, (expr, expect_ok, diagnostic) in cases.items():
     proc = subprocess.run(
-        ["nix", "eval", "--impure", "--json", "--expr", expr],
+        ["nix", "eval", "--no-write-lock-file", "--impure", "--json", "--expr", expr],
         cwd=str(repo),
         capture_output=True,
         text=True,

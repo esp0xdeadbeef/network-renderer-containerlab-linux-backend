@@ -14,7 +14,7 @@ emit_canonical_bundle() {
   local repo="${SMS_TEST_REPO_ROOT:-${repo_root:-$(git rev-parse --show-toplevel)}}"
 
   REPO_ROOT="${repo}" CPM_JSON="${cpm_json}" SCOPE="${scope}" \
-    nix eval --impure --json --expr '
+    nix eval --no-write-lock-file --impure --json --expr '
       let
         flake = builtins.getFlake ("path:" + builtins.getEnv "REPO_ROOT");
         cpm = builtins.fromJSON (builtins.readFile (builtins.getEnv "CPM_JSON"));

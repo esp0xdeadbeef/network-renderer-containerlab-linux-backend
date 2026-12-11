@@ -187,7 +187,7 @@ fi
 echo
 echo "=== Check 7: missing-authority firewall decision fails closed ==="
 set +e
-missing_err="$(nix eval --impure --expr \
+missing_err="$(nix eval --no-write-lock-file --impure --expr \
   "import ${repo_root}/vm-host-firewall.nix { generated = { bridges = [ ]; }; }" 2>&1)"
 missing_rc=$?
 set -e
@@ -205,7 +205,7 @@ echo "  PASS: silent source rejected with diagnostic naming containerlab.hostFir
 
 # Malformed authority record (no boolean enable) must also fail closed.
 set +e
-malformed_err="$(nix eval --impure --expr \
+malformed_err="$(nix eval --no-write-lock-file --impure --expr \
   "import ${repo_root}/vm-host-firewall.nix { generated = { hostFirewall = { source = \"x\"; }; }; }" 2>&1)"
 malformed_rc=$?
 set -e
@@ -222,9 +222,9 @@ echo "  PASS: malformed authority record (no boolean enable) rejected"
 # ── 8. Source-authorized recovery: explicit decision is honored ──────
 echo
 echo "=== Check 8: explicit source authority recovery ==="
-disable_val="$(nix eval --impure --json --expr \
+disable_val="$(nix eval --no-write-lock-file --impure --json --expr \
   "import ${repo_root}/vm-host-firewall.nix { generated = { hostFirewall = { enable = false; source = \"renderer-inventory:containerlab.hostFirewall\"; }; }; }")"
-enable_val="$(nix eval --impure --json --expr \
+enable_val="$(nix eval --no-write-lock-file --impure --json --expr \
   "import ${repo_root}/vm-host-firewall.nix { generated = { hostFirewall = { enable = true; source = \"renderer-inventory:containerlab.hostFirewall\"; }; }; }")"
 if [[ "${disable_val}" != "false" || "${enable_val}" != "true" ]]; then
   echo "  FAIL: explicit authority not honored (disable=${disable_val} enable=${enable_val})"

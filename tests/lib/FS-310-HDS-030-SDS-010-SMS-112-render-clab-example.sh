@@ -43,7 +43,7 @@ EOF
 
   (
     cd "${repo_root}"
-    nix eval --impure --json --expr \
+    nix eval --no-write-lock-file --impure --json --expr \
       "import ${inventory_path}" \
       > "${tmp_dir}/renderer-inventory.json"
 

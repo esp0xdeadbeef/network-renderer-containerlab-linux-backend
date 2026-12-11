@@ -126,7 +126,7 @@ nixos_expr = """\
 """
 nixos_expr = nixos_expr.replace("__NIXOS_REPO__", nixos_repo)
 nixos_dhcpcd = subprocess.run(
-    ["nix", "eval", "--impure", "--raw", "--expr", nixos_expr],
+    ["nix", "eval", "--no-write-lock-file", "--impure", "--raw", "--expr", nixos_expr],
     capture_output=True, text=True, cwd=nixos_repo, timeout=120,
 ).stdout
 

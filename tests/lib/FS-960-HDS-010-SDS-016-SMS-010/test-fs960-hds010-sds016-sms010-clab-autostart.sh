@@ -517,7 +517,7 @@ mkdir -p "${test7_dir}"
 # FS-960-HDS-010-SDS-016-SMS-010: the locked source is the compiled
 # control-plane artifact for this trace, released through
 # network-realization-model; the renderer consumes only the canonical bundle.
-REPO_ROOT="${repo_root}" nix eval --impure --json --expr '
+REPO_ROOT="${repo_root}" nix eval --no-write-lock-file --impure --json --expr '
   let
     flake = builtins.getFlake ("path:" + builtins.getEnv "REPO_ROOT");
     system = builtins.currentSystem;
@@ -770,7 +770,7 @@ in if evaluated.config.environment.etc.hosts.enable
    else "disabled"
 NIX
 
-if [[ "$(nix eval --impure --raw --file "${positive_expr}")" == "0644" ]]; then
+if [[ "$(nix eval --no-write-lock-file --impure --raw --file "${positive_expr}")" == "0644" ]]; then
   echo "PASS test12: CLAB host realization restores copied writable /etc/hosts"
 else
   echo "FAIL test12: CLAB host realization did not provide copied writable /etc/hosts" >&2
@@ -805,7 +805,7 @@ let
 in evaluated.config.system.build.toplevel.drvPath
 NIX
 
-if nix eval --impure --raw --file "${negative_expr}" >"${tmp_dir}/hosts-negative.stdout" 2>"${tmp_dir}/hosts-negative.stderr"; then
+if nix eval --no-write-lock-file --impure --raw --file "${negative_expr}" >"${tmp_dir}/hosts-negative.stdout" 2>"${tmp_dir}/hosts-negative.stderr"; then
   echo "FAIL test13: seeded negative removed /etc/hosts without evaluation failure" >&2
   failures=$((failures + 1))
 elif grep -q 'diagnostic.clab-host-prerequisite-missing' "${tmp_dir}/hosts-negative.stderr"; then
@@ -844,7 +844,7 @@ let
 in evaluated.config.system.build.toplevel.drvPath
 NIX
 
-if nix eval --impure --raw --file "${readonly_expr}" >"${tmp_dir}/hosts-readonly.stdout" 2>"${tmp_dir}/hosts-readonly.stderr"; then
+if nix eval --no-write-lock-file --impure --raw --file "${readonly_expr}" >"${tmp_dir}/hosts-readonly.stdout" 2>"${tmp_dir}/hosts-readonly.stderr"; then
   echo "FAIL test14: seeded negative accepted read-only /etc/hosts" >&2
   failures=$((failures + 1))
 elif grep -q 'diagnostic.clab-host-prerequisite-not-writable' "${tmp_dir}/hosts-readonly.stderr"; then

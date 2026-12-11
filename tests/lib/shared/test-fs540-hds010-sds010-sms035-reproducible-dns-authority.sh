@@ -7,7 +7,7 @@ repo_root="${SMS_TEST_REPO_ROOT:-$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-p
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "${tmp_dir}"' EXIT
 
-REPO_ROOT="${repo_root}" nix eval --json --impure --expr '
+REPO_ROOT="${repo_root}" nix eval --no-write-lock-file --json --impure --expr '
 let
   repoRoot = builtins.getEnv "REPO_ROOT";
   flake = builtins.getFlake ("path:" + repoRoot);

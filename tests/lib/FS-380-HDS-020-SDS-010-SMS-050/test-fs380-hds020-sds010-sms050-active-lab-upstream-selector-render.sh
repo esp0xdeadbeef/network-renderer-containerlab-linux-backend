@@ -33,13 +33,13 @@ if [[ -z "${labs_path}" || -z "${cpm_path}" ]]; then
   flake_root="$(realpath "${repo_root}")"
   input_err="$(mktemp)"
   if [[ -z "${labs_path}" ]]; then
-    if ! labs_path="$(nix eval --impure --raw --expr "(builtins.getFlake \"path:${flake_root}\").inputs.network-labs.outPath" 2>"${input_err}")"; then
+    if ! labs_path="$(nix eval --no-write-lock-file --impure --raw --expr "(builtins.getFlake \"path:${flake_root}\").inputs.network-labs.outPath" 2>"${input_err}")"; then
       printf 'network-labs input resolution failed: %s\n' "$(tail -5 "${input_err}")" >&2
       labs_path=""
     fi
   fi
   if [[ -z "${cpm_path}" ]]; then
-    if ! cpm_path="$(nix eval --impure --raw --expr "(builtins.getFlake \"path:${flake_root}\").inputs.network-control-plane-model.outPath" 2>"${input_err}")"; then
+    if ! cpm_path="$(nix eval --no-write-lock-file --impure --raw --expr "(builtins.getFlake \"path:${flake_root}\").inputs.network-control-plane-model.outPath" 2>"${input_err}")"; then
       printf 'network-control-plane-model input resolution failed: %s\n' "$(tail -5 "${input_err}")" >&2
       cpm_path=""
     fi
@@ -59,7 +59,7 @@ if [[ -z "${cpm_path}" || ! -f "${cpm_path}/flake.nix" ]]; then
 fi
 
 selection_ok="$(
-  LABS_PATH="${labs_path}" nix eval --impure --raw --expr '
+  LABS_PATH="${labs_path}" nix eval --no-write-lock-file --impure --raw --expr '
     let current = import ((builtins.getEnv "LABS_PATH") + "/current-lab");
         selection = current.selection or { };
         selected =
@@ -76,7 +76,7 @@ selection_ok="$(
   '
 )"
 selection_label="$(
-  LABS_PATH="${labs_path}" nix eval --impure --raw --expr '
+  LABS_PATH="${labs_path}" nix eval --no-write-lock-file --impure --raw --expr '
     let current = import ((builtins.getEnv "LABS_PATH") + "/current-lab");
         selection = current.selection or { };
     in "${selection.layer or ""}:${selection.selector or ""}:${selection.traceId or ""}"
@@ -99,7 +99,7 @@ nix run --show-trace "path:${cpm_path}#compile-and-build-control-plane-model" --
   "${labs_path}/current-lab/inventory-s-router-clab.nix" \
   "${tmp_dir}/cpm.json" >/dev/null
 
-nix eval --impure --json --expr \
+nix eval --no-write-lock-file --impure --json --expr \
   "import ${labs_path}/current-lab/inventory-s-router-clab.nix" \
   >"${tmp_dir}/renderer-inventory.json"
 
