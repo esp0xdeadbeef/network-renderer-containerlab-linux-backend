@@ -31,7 +31,7 @@ nix run --no-write-lock-file "path:${repo_root}#generate-clab-config" -- \
     "${tmp_dir}/fabric.clab.yml" \
     "${tmp_dir}/bridges.nix"
 
-nix shell --inputs-from "${repo_root}" nixpkgs#yq-go --command \
+nix shell --no-write-lock-file --inputs-from "${repo_root}" nixpkgs#yq-go --command \
   yq -o=json '.' "${tmp_dir}/fabric.clab.yml" >"${tmp_dir}/fabric.clab.json"
 
 REPO_ROOT="${repo_root}" CPM_JSON="${tmp_dir}/cpm.json" TOPOLOGY="${tmp_dir}/fabric.clab.json" \
@@ -312,5 +312,5 @@ PY
 # nft is the authority on the rendered batch; the namespace it runs in is a
 # property of the host, so the helper picks one (unprivileged userns, else root
 # netns). See tests/lib/nft-netns-check.sh.
-nix shell --inputs-from "${repo_root}" nixpkgs#nftables nixpkgs#util-linux --command \
+nix shell --no-write-lock-file --inputs-from "${repo_root}" nixpkgs#nftables nixpkgs#util-linux --command \
   bash "${repo_root}/tests/lib/nft-netns-check.sh" "${tmp_dir}/fs270-policy.nft"

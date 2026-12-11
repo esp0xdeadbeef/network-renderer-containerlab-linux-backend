@@ -230,7 +230,7 @@ PY
 # nft is the authority on the rendered batch; the namespace it runs in is a
 # property of the host, so the helper picks one (unprivileged userns, else root
 # netns). See tests/lib/nft-netns-check.sh.
-nix shell --inputs-from "${repo_root}" nixpkgs#nftables nixpkgs#util-linux --command \
+nix shell --no-write-lock-file --inputs-from "${repo_root}" nixpkgs#nftables nixpkgs#util-linux --command \
   bash "${repo_root}/tests/lib/nft-netns-check.sh" "${tmp_dir}/runtime-nft-batch.nft"
 
 helper="${repo_root}/docker-clab-frr-plus-tooling/protected-ipv6-materializer.py"
@@ -265,7 +265,7 @@ CLABGEN_RENDERER_INVENTORY_JSON="${tmp_dir}/renderer-inventory.json" \
     "${tmp_dir}/fabric.clab.yml" \
     "${tmp_dir}/bridges.nix"
 
-nix shell --inputs-from "${repo_root}" nixpkgs#yq-go --command \
+nix shell --no-write-lock-file --inputs-from "${repo_root}" nixpkgs#yq-go --command \
   yq -o=json '.' "${tmp_dir}/fabric.clab.yml" >"${tmp_dir}/fabric.clab.json"
 
 "${repo_root}/tests/validate-topology-conformance.sh" \

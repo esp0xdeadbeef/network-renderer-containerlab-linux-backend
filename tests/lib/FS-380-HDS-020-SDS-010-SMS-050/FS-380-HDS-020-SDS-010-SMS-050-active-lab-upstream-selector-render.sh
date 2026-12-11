@@ -94,7 +94,7 @@ fi
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "${tmp_dir}"' EXIT
 
-nix run --show-trace "path:${cpm_path}#compile-and-build-control-plane-model" -- \
+nix run --no-write-lock-file --show-trace "path:${cpm_path}#compile-and-build-control-plane-model" -- \
   "${labs_path}/current-lab/intent-s-router-clab.nix" \
   "${labs_path}/current-lab/inventory-s-router-clab.nix" \
   "${tmp_dir}/cpm.json" >/dev/null
@@ -106,7 +106,7 @@ nix eval --no-write-lock-file --impure --json --expr \
 emit_canonical_bundle "${tmp_dir}/cpm.json" "${tmp_dir}/bundle.json" "clab-fs380"
 
 CLABGEN_RENDERER_INVENTORY_JSON="${tmp_dir}/renderer-inventory.json" \
-  nix run --show-trace "path:${repo_root}#generate-clab-config" -- \
+  nix run --no-write-lock-file --show-trace "path:${repo_root}#generate-clab-config" -- \
     "${tmp_dir}/bundle.json" \
     "${tmp_dir}/fabric.clab.yml" \
     "${tmp_dir}/vm-bridges-generated.nix" >/dev/null

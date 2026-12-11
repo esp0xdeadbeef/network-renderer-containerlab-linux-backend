@@ -2,14 +2,20 @@
 set -euo pipefail
 # GAMP-SCOPE: runner-only; not SMT acceptance evidence
 #
-# Every direct `nix eval` in the test layer must carry --no-write-lock-file.
+# Every direct flake-evaluating `nix` command in the test layer must carry
+# --no-write-lock-file, not only `nix eval`.
 #
 # The CI workflow installs a wrapper that adds the flag to every flake-evaluating
 # command, and the post-run step asserts the checkout's flake.lock was not
 # rewritten. Both are necessary, but neither covers a focused local run: a test
 # started with `bash tests/run-one.sh ...` uses the real nix, so a path flake or
 # an override-input path can resolve inputs from the warm cache and refresh the
-# tracked lock before the post-run assertion ever sees it.
+# tracked lock before the post-run assertion ever sees it. `nix build`, `nix
+# run`, `nix shell`, `nix develop` and `nix flake` evaluate the same flake graph
+# as `nix eval`; they are not exempt from the invariant.
+#
+# `nix flake update`/`nix flake lock` reject --no-write-lock-file, so those may
+# only write to a scratch --output-lock-file, never the tracked lock.
 #
 # This is the test-layer half of the same invariant the workflow enforces. It is
 # deliberately a structural scan: it needs no nix process and no network.
@@ -45,20 +51,37 @@ tracked = subprocess.check_output(
 paths = [
     root / p
     for p in tracked
-    if p.endswith((".sh", ".py")) and p not in exempt
+    # The offline archive helper is executable but has no extension; it is a
+    # test-layer nix caller too, so it belongs in the scan.
+    if (p.endswith((".sh", ".py")) or p.startswith("tests/lib/bin/"))
+    and p not in exempt
 ]
 
-diagnostic_prefixes = {"echo", "printf", "fail", "pass", "note", "info", "warn"}
-eval_re = re.compile(r"(?<![A-Za-z0-9_-])nix\s+eval\b")
-py_nix_eval_re = re.compile(
-    r"\[\s*[\"']nix[\"']\s*,\s*[\"']eval[\"']"
+# A line whose first token is one of these describes a command or searches
+# for its text; it is not an execution of that command. Diagnostics and
+# `grep 'nix run ...' file` are the two forms that occur in this test tree.
+non_execution_prefixes = {
+    "echo", "printf", "fail", "pass", "note", "info", "warn",
+    "grep", "rg", "sed", "awk", "test", "case",
+}
+command_re = re.compile(
+    r"(?<![A-Za-z0-9_-])nix\s+(?:eval|build|run|shell|develop|flake)"
+    r"(?![A-Za-z0-9_.-])"
+)
+write_re = re.compile(
+    r"(?<![A-Za-z0-9_-])nix\s+flake\s+(?:update|lock)(?![A-Za-z0-9_.-])"
+)
+py_nix_command_re = re.compile(
+    r"\[\s*[\"']nix[\"']\s*,\s*[\"']"
+    r"(?:eval|build|run|shell|develop|flake)[\"']"
 )
 override_re = re.compile(r"(?<![A-Za-z0-9_-])--override-input(?:=|\s)")
 output_lock_re = re.compile(
     r"--output-lock-file(?:=|\s+)(?:\"([^\"]+)\"|'([^']+)'|([^\s;]+))"
 )
 
-missing_evals = []
+missing_invocations = []
+unsafe_writes = []
 unsafe_overrides = []
 
 for path in sorted(paths):
@@ -71,33 +94,65 @@ for path in sorted(paths):
         if not stripped or stripped.startswith("#"):
             continue
         first = stripped.split(None, 1)[0]
-        if first in diagnostic_prefixes:
+        if first in non_execution_prefixes:
+            continue
+        if first in ("if", "elif"):
+            words = [word for word in stripped.split()[1:3] if word != "!"]
+            if words and words[0] in {"grep", "rg", "test", "[", "[["}:
+                continue
+
+        targets = [
+            next(group for group in match.groups() if group)
+            for match in output_lock_re.finditer(line)
+        ]
+        writable_targets = [
+            target
+            for target in targets
+            if target == "flake.lock" or target.endswith("/flake.lock")
+        ]
+        has_write = bool(write_re.search(line))
+        if has_write:
+            # update/lock do not accept --no-write-lock-file; the only safe
+            # spelling is a scratch --output-lock-file.
+            if not targets or writable_targets:
+                unsafe_writes.append(f"{path.relative_to(root)}:{lineno}: {stripped}")
             continue
 
-        has_eval = bool(eval_re.search(line) or py_nix_eval_re.search(line))
-        if has_eval and "--no-write-lock-file" not in line and "--output-lock-file" not in line:
-            missing_evals.append(f"{path.relative_to(root)}:{lineno}: {stripped}")
+        has_command = bool(command_re.search(line) or py_nix_command_re.search(line))
+        if has_command and "--no-write-lock-file" not in line and "--output-lock-file" not in line:
+            missing_invocations.append(f"{path.relative_to(root)}:{lineno}: {stripped}")
 
         # A path override is the other evaluation that can write the tracked
-        # lock. The flag or a scratch output lock is required here too.
-        if override_re.search(line) and "--no-write-lock-file" not in line:
-            targets = [
-                next(group for group in match.groups() if group)
-                for match in output_lock_re.finditer(line)
-            ]
-            safe = bool(targets) and all(not (t == "flake.lock" or t.endswith("/flake.lock")) for t in targets)
+        # lock. The flag or a scratch output lock is required here too. Require
+        # an actual nix command on the line: `case ... --override-input=*)` is
+        # argument parsing, not an evaluation.
+        if has_command and override_re.search(line) and "--no-write-lock-file" not in line:
+            safe = bool(targets) and not writable_targets
             if not safe:
                 unsafe_overrides.append(f"{path.relative_to(root)}:{lineno}: {stripped}")
 
-if missing_evals:
+if missing_invocations:
     print(
-        "FAIL nix eval lock-readonly: a direct nix eval can refresh flake.lock:",
+        "FAIL nix eval lock-readonly: a direct nix invocation can refresh flake.lock:",
         file=sys.stderr,
     )
-    for item in missing_evals:
+    for item in missing_invocations:
         print(f"  {item}", file=sys.stderr)
     print(
         "  add --no-write-lock-file, or call a helper that does",
+        file=sys.stderr,
+    )
+    raise SystemExit(1)
+
+if unsafe_writes:
+    print(
+        "FAIL nix eval lock-readonly: flake update/lock does not write a scratch lock:",
+        file=sys.stderr,
+    )
+    for item in unsafe_writes:
+        print(f"  {item}", file=sys.stderr)
+    print(
+        "  use a non-tracked --output-lock-file",
         file=sys.stderr,
     )
     raise SystemExit(1)

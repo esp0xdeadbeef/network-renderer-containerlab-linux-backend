@@ -35,7 +35,7 @@ EOF
 
   (
     cd "${tmp_dir}"
-    nix run --show-trace "${cpm_path}#compile-and-build-control-plane-model" -- \
+    nix run --no-write-lock-file --show-trace "${cpm_path}#compile-and-build-control-plane-model" -- \
       "${intent_path}" \
       "${inventory_path}" \
       "${tmp_dir}/cpm.json" >/dev/null
@@ -50,7 +50,7 @@ EOF
     emit_canonical_bundle "${tmp_dir}/cpm.json" "${tmp_dir}/bundle.json" "clab-example-${example_name}"
 
     CLABGEN_RENDERER_INVENTORY_JSON="${tmp_dir}/renderer-inventory.json" \
-      nix run --show-trace "path:${repo_root}#generate-clab-config" -- \
+      nix run --no-write-lock-file --show-trace "path:${repo_root}#generate-clab-config" -- \
         "${tmp_dir}/bundle.json" \
         "${tmp_dir}/fabric.clab.yml" \
         "${tmp_dir}/vm-bridges-generated.nix" >/dev/null

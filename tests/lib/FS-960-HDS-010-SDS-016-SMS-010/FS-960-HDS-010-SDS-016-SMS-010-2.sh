@@ -22,7 +22,7 @@ deploy_script="${repo_root}/deploy-clab.sh"
 
 # Build deploy-clab through Nix once for all deploy-clab validation tests (7-9).
 # This gives the app its full runtime deps (pyyaml, clabgen, etc.).
-deploy_app="$(nix build --show-trace --print-out-paths --no-link "path:${repo_root}#deploy-clab")"
+deploy_app="$(nix build --no-write-lock-file --show-trace --print-out-paths --no-link "path:${repo_root}#deploy-clab")"
 
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "${tmp_dir}"' EXIT

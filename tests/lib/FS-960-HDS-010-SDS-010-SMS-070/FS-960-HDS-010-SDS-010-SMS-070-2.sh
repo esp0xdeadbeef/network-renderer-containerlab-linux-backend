@@ -120,7 +120,7 @@ cat >"${tmp_dir}/renderer-inventory-lab-emulation.json" <<'JSON'
 }
 JSON
 
-deploy_app="$(nix build --show-trace --print-out-paths --no-link "path:${repo_root}#deploy-clab")"
+deploy_app="$(nix build --no-write-lock-file --show-trace --print-out-paths --no-link "path:${repo_root}#deploy-clab")"
 
 "${deploy_app}/bin/deploy-clab" --help >/dev/null
 

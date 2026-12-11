@@ -14,7 +14,7 @@ assert_node_exec() {
     *) echo "unsupported test host architecture: $(uname -m)" >&2; return 1 ;;
   esac
 
-  nix shell --inputs-from "${repo_root}" --impure \
+  nix shell --no-write-lock-file --inputs-from "${repo_root}" --impure \
     --expr "(builtins.getFlake (toString ${repo_root})).inputs.nixpkgs.legacyPackages.${system}.python3.withPackages (ps: [ ps.pyyaml ])" \
     -c \
     python3 "${repo_root}/tests/lib/clab_yaml/assert_node_exec.py" \

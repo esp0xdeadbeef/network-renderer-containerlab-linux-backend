@@ -114,7 +114,7 @@ REPO_ROOT="${repo_root}" CPM_JSON="${tmp_dir}/cpm.json" BUNDLE_OUT="${tmp_dir}/b
 	' >"${tmp_dir}/bundle.json"
 
 CLABGEN_RENDERER_INVENTORY_JSON="${tmp_dir}/inventory.json" \
-	nix run "path:${repo_root}#generate-clab-config" -- \
+	nix run --no-write-lock-file "path:${repo_root}#generate-clab-config" -- \
 	"${tmp_dir}/bundle.json" \
 	"${tmp_dir}/fabric.clab.yml" \
 	"${tmp_dir}/vm-bridges-generated.nix"
