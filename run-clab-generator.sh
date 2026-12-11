@@ -121,7 +121,7 @@ fi
 
 validate_input_or_explain "$INPUT"
 
-nix run "path:${repo_root}#generate-clab-config" -- "$INPUT" "$TOPO_OUT" "$BRIDGES_OUT"
+nix run --no-write-lock-file "path:${repo_root}#generate-clab-config" -- "$INPUT" "$TOPO_OUT" "$BRIDGES_OUT"
 
 "${repo_root}/tests/validate-rendered-artifacts.sh" "$TOPO_OUT" "$BRIDGES_OUT"
 

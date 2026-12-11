@@ -84,7 +84,7 @@ if [[ -z "${renderer_inv}" || ! -s "${renderer_inv}" ]]; then
 fi
 
 echo "[*] Rendering Containerlab topology + bridges..."
-CLABGEN_RENDERER_INVENTORY_JSON="${renderer_inv}" nix run .#generate-clab-config -- \
+CLABGEN_RENDERER_INVENTORY_JSON="${renderer_inv}" nix run --no-write-lock-file .#generate-clab-config -- \
   "${bundle_json}" \
   "${TOPO_FILE}" \
   "${BRIDGES_FILE}" >/dev/null
@@ -93,5 +93,5 @@ echo "[*] Starting VM via nixos-shell (preserving custom options)..."
 (
   cd "${VM_WORK_DIR}"
   CLAB_VM_BRIDGES_FILE="${BRIDGES_FILE}" \
-    nix run --inputs-from "${repo_root}" --extra-experimental-features 'nix-command flakes' nixpkgs#nixos-shell -- "${VM_NIX}"
+    nix run --no-write-lock-file --inputs-from "${repo_root}" --extra-experimental-features 'nix-command flakes' nixpkgs#nixos-shell -- "${VM_NIX}"
 )

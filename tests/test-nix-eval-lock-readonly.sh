@@ -45,15 +45,20 @@ exempt = {
     "tests/test-lock-readonly-assertion.sh",
 }
 
-tracked = subprocess.check_output(
-    ["git", "ls-files", "tests", "scripts"], text=True, cwd=root
-).splitlines()
+# THE HARNESS IS NOT ONLY UNDER tests/ AND scripts/. The root-level entrypoints
+# (`run-clab-generator.sh`, `run-all-inputs-clab-generator.sh`, `start-vm.sh`)
+# evaluate path flakes too; a tests/scripts-only scan left their calls
+# unguarded even though they run the same renderer from the same checkout.
+# Include every tracked root-level shell/Python file; subdirectories still come
+# from the two owned trees.
+tracked = subprocess.check_output(["git", "ls-files"], text=True, cwd=root).splitlines()
 paths = [
     root / p
     for p in tracked
+    if (p.startswith(("tests/", "scripts/")) or "/" not in p)
     # The offline archive helper is executable but has no extension; it is a
     # test-layer nix caller too, so it belongs in the scan.
-    if (p.endswith((".sh", ".py")) or p.startswith("tests/lib/bin/"))
+    and (p.endswith((".sh", ".py")) or p.startswith("tests/lib/bin/"))
     and p not in exempt
 ]
 

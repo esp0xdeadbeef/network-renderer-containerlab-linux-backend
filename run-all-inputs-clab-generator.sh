@@ -30,7 +30,7 @@ resolve_input_path() {
 
   flake-archive-offline --json "path:${repo_root}" > "${archive_json}"
 
-  INPUT_NAME="${input_name}" ARCHIVE_JSON="${archive_json}" nix eval --impure --raw --expr '
+  INPUT_NAME="${input_name}" ARCHIVE_JSON="${archive_json}" nix eval --no-write-lock-file --impure --raw --expr '
     let
       archived = builtins.fromJSON (builtins.readFile (builtins.getEnv "ARCHIVE_JSON"));
       name = builtins.getEnv "INPUT_NAME";
@@ -63,7 +63,7 @@ run_cpm_build() {
 
   local cpm_path
   cpm_path="$(resolve_input_path network-control-plane-model)"
-  nix eval --impure --json --expr "
+  nix eval --no-write-lock-file --impure --json --expr "
     let
       flake = builtins.getFlake \"path:${cpm_path}\";
       lib = flake.lib.\"\${builtins.currentSystem}\";
@@ -111,7 +111,7 @@ for example_dir in "$labs_root"/*; do
     SMS_TEST_REPO_ROOT="$repo_root" bash -c 'source "$1"; emit_canonical_bundle "$2" "$3" "$4"' \
       canonical-bundle "$_cb" "$cpm_json" "$bundle_json" "clab-batch-${name}"
 
-    nix run "path:${repo_root}#generate-clab-config" -- "$bundle_json" "$topo_out" "$bridges_out" >/dev/null
+    nix run --no-write-lock-file "path:${repo_root}#generate-clab-config" -- "$bundle_json" "$topo_out" "$bridges_out" >/dev/null
     "${repo_root}/tests/validate-rendered-artifacts.sh" "$topo_out" "$bridges_out"
 
     echo "    - $topo_out"
