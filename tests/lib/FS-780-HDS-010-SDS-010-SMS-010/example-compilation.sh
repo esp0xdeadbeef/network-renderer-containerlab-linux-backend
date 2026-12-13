@@ -8,7 +8,6 @@ source "${repo_root}/tests/lib/input-path.sh"
 source "${repo_root}/tests/lib/vm-cpm-context.sh"
 
 labs_path="$(resolve_input_path network-labs)"
-cpm_path="$(resolve_input_path network-control-plane-model)"
 work_dir="$(mktemp -d "${TMPDIR:-/var/tmp}/fs780-example-compilation.XXXXXX")"
 trap 'rm -rf "${work_dir}"' EXIT
 
@@ -21,7 +20,7 @@ mapfile -t examples < <(
 )
 
 for example in "${examples[@]}"; do
-  compile_example_cpm "${example}" "${work_dir}/${example}.json" "${labs_path}" "${cpm_path}"
+  compile_example_cpm "${example}" "${work_dir}/${example}.json" "${labs_path}"
 done
 
 printf 'PASS FS-780-HDS-010-SDS-010-SMS-010: compiled %s CLAB example(s)\n' "${#examples[@]}"

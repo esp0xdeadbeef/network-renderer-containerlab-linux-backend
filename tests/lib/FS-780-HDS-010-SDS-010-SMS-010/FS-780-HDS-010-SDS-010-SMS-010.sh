@@ -96,7 +96,7 @@ run_example() {
   esac
 
   log "compiling CPM for ${example}"
-  compile_example_cpm "$example" "${tmp_dir}/cpm.json" "$labs_path" "$cpm_path"
+  compile_example_cpm "$example" "${tmp_dir}/cpm.json" "$labs_path"
   if [[ "${needs_context}" -eq 1 ]]; then
     load_example_context "$example" "${tmp_dir}/cpm.json"
   fi
@@ -165,9 +165,7 @@ run_example() {
 trap 'cleanup_vm; cleanup_ephemeral_state' EXIT
 log "${trace_id} resolving locked flake inputs"
 labs_path="$(resolve_input_path network-labs)"
-cpm_path="$(resolve_input_path network-control-plane-model)"
 log "resolved network-labs at ${labs_path}"
-log "resolved network-control-plane-model at ${cpm_path}"
 
 if [[ "$#" -gt 0 ]]; then
   examples=("$@")

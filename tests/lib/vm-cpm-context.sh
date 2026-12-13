@@ -5,14 +5,28 @@ compile_example_cpm() {
   local example="$1"
   local out_json="$2"
   local labs_path="$3"
-  local cpm_path="$4"
 
-  # The CPM input is a read-only flake store path when it comes from the flake
-  # lock; a lock rewrite there fails with "Read-only file system".
-  nix run --no-write-lock-file "${cpm_path}#compile-and-build-control-plane-model" -- \
-    "${labs_path}/examples/${example}/intent.nix" \
-    "${labs_path}/examples/${example}/inventory-clab.nix" \
-    "${out_json}" >/dev/null
+  # FS-780-HDS-010-SDS-010-SMS-010: the producer is this repository's locked
+  # `network-control-plane-model` input, read through the renderer's own
+  # flake.lock. The `nix run <path>#compile-and-build-control-plane-model` app
+  # re-enters Nix at a path flake, so THAT checkout's own flake.lock selects the
+  # upstream compiler. The renderer never pins that graph, so an offline run
+  # fetches a revision (network-compiler f8b78e) that is absent from its lock and
+  # from the closed store. Evaluating the locked input keeps the whole compile
+  # inside the graph the renderer pinned and the tool chain it declared.
+  REPO_ROOT="${repo_root}" EXAMPLE="${example}" LABS_PATH="${labs_path}" \
+    nix eval --no-write-lock-file --impure --json --expr '
+      let
+        flake = builtins.getFlake ("path:" + builtins.getEnv "REPO_ROOT");
+        system = builtins.currentSystem;
+        exampleDir = builtins.getEnv "LABS_PATH" + "/examples/" + builtins.getEnv "EXAMPLE";
+        cpm = flake.inputs.network-control-plane-model.lib.${system}.compileAndBuildFromPaths {
+          inputPath = exampleDir + "/intent.nix";
+          inventoryPath = exampleDir + "/inventory-clab.nix";
+        };
+      in
+      cpm
+    ' > "${out_json}"
 }
 
 extract_example_context() {

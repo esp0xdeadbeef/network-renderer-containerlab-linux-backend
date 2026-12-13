@@ -82,8 +82,7 @@ wait_for_ssh() {
 
 printf '[clab-cache] starting nixos-shell VM for %s\n' "${example}"
 labs_path="$(resolve_input_path network-labs)"
-cpm_path="$(resolve_input_path network-control-plane-model)"
-compile_example_cpm "${example}" "${cpm_json}" "${labs_path}" "${cpm_path}"
+compile_example_cpm "${example}" "${cpm_json}" "${labs_path}"
 (
     cd "${repo_root}"
     CLAB_VM_STATE_DIR="${state_dir}" \
