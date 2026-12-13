@@ -13,12 +13,10 @@ render_clab_example() {
   local tmp_dir="$2"
 
   local labs_path
-  local cpm_path
-  labs_path="$(resolve_input_path network-labs)"
-  cpm_path="$(resolve_input_path network-control-plane-model)"
+  labs_path="$(resolve_input_path network-labs)" || return 1
 
   local example_dir
-  example_dir="$(resolve_labs_model_dir "${labs_path}" "${example_name}")"
+  example_dir="$(resolve_labs_model_dir "${labs_path}" "${example_name}")" || return 1
   local intent_path="${example_dir}/intent.nix"
   local inventory_path="${example_dir}/inventory-clab.nix"
   local resolved_inventory_path="${tmp_dir}/inventory-clab-resolved.nix"
@@ -33,28 +31,56 @@ EOF
     inventory_path="${resolved_inventory_path}"
   fi
 
-  (
-    cd "${tmp_dir}"
-    nix run --no-write-lock-file --show-trace "${cpm_path}#compile-and-build-control-plane-model" -- \
-      "${intent_path}" \
-      "${inventory_path}" \
-      "${tmp_dir}/cpm.json" >/dev/null
-  )
+  # Compile through this repository's pinned control-plane-model input, so the
+  # CPM and the canonical bundle release below use one lock graph. The caller
+  # captures this function's status (`... || render_rc=$?`), which disables
+  # `set -e` for the whole body; every step therefore checks its own status.
+  # A failed compile must stop here, not fall through to the renderer with an
+  # empty cpm.json.
+  if ! REPO_ROOT="${repo_root}" INTENT_PATH="${intent_path}" INVENTORY_PATH="${inventory_path}" \
+    nix eval --no-write-lock-file --impure --json --expr '
+      let
+        flake = builtins.getFlake ("path:" + builtins.getEnv "REPO_ROOT");
+        system = builtins.currentSystem;
+        cpm = flake.inputs.network-control-plane-model.lib.${system}.compileAndBuild {
+          input = import (builtins.getEnv "INTENT_PATH");
+          inventory = import (builtins.getEnv "INVENTORY_PATH");
+        };
+      in
+        cpm
+    ' >"${tmp_dir}/cpm.json"; then
+    echo "render_clab_example: control-plane model compile failed for ${example_name}" >&2
+    return 1
+  fi
+
+  if [[ ! -s "${tmp_dir}/cpm.json" ]]; then
+    echo "render_clab_example: control-plane model compile produced no output for ${example_name}" >&2
+    return 1
+  fi
 
   (
+    set -e
     cd "${repo_root}"
     nix eval --no-write-lock-file --impure --json --expr \
       "import ${inventory_path}" \
-      > "${tmp_dir}/renderer-inventory.json"
+      >"${tmp_dir}/renderer-inventory.json"
 
     emit_canonical_bundle "${tmp_dir}/cpm.json" "${tmp_dir}/bundle.json" "clab-example-${example_name}"
+
+    [[ -s "${tmp_dir}/bundle.json" ]] || {
+      echo "render_clab_example: canonical bundle release produced no output for ${example_name}" >&2
+      exit 1
+    }
 
     CLABGEN_RENDERER_INVENTORY_JSON="${tmp_dir}/renderer-inventory.json" \
       nix run --no-write-lock-file --show-trace "path:${repo_root}#generate-clab-config" -- \
         "${tmp_dir}/bundle.json" \
         "${tmp_dir}/fabric.clab.yml" \
         "${tmp_dir}/vm-bridges-generated.nix" >/dev/null
-  )
+  ) || {
+    echo "render_clab_example: rendering ${example_name} failed" >&2
+    return 1
+  }
 }
 
 node_block() {
