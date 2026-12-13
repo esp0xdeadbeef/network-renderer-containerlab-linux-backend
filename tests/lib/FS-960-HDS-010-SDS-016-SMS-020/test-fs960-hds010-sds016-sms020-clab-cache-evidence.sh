@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-SCOPE: construction-only fake-Docker cache evidence test; no real image is built
 set -euo pipefail
 
 repo_root="${SMS_TEST_REPO_ROOT:-$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)}"
@@ -135,5 +136,19 @@ PY
 
 run_build cache-present present
 run_build cache-absent absent
+
+# The evidence JSON saying cacheSaved=true is not proof that the artifact was
+# written. The readiness path consumes the tar and image-id, so require them.
+for mode in present absent; do
+  cache_tar="${tmp_dir}/cache-${mode}/cache/tooling.tar"
+  [[ -s "${cache_tar}" ]] || {
+    echo "FAIL clab-tooling-cache-evidence: ${mode} path wrote no cache tar: ${cache_tar}" >&2
+    exit 1
+  }
+  [[ -s "${cache_tar}.image-id" ]] || {
+    echo "FAIL clab-tooling-cache-evidence: ${mode} path wrote no cache image-id: ${cache_tar}.image-id" >&2
+    exit 1
+  }
+done
 
 echo "PASS clab-tooling-cache-evidence"

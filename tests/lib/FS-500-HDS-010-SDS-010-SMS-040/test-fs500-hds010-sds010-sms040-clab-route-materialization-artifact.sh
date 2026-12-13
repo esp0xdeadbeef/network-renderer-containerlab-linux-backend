@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-SCOPE: construction-only route-artifact unit test; no lab topology
 # GAMP-ID: FS-500-HDS-010-SDS-010-SMS-040
 # Construction test: CLAB route materialization artifact for p2p same-link checks.
 set -euo pipefail

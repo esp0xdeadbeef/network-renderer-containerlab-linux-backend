@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-SCOPE: library helper that compiles and renders a CLAB example; not a test entrypoint
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

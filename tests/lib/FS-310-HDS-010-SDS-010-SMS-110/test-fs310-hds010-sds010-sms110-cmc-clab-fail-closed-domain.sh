@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-SCOPE: construction-only unit test of the CLAB access-advertisement fail-closed contract; no lab topology
 # GAMP-ID: FS-310-HDS-010-SDS-010-SMS-110-CMC-CLAB-FAIL-CLOSED-DOMAIN
 # Construction test for CLAB renderer fail-closed HIGH findings:
 #   CL-HIGH-1: domain must not default to "lan."

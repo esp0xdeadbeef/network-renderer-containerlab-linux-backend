@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-SCOPE: construction-only source scanner with seeded negatives; no lab topology
 # GAMP-ID: FS-310-HDS-030-SDS-010-SMS-112
 # Construction test: CLAB Renderer Fail-Closed Contract
 # Proves: CLAB renderer throws on missing required fields (fail-closed),

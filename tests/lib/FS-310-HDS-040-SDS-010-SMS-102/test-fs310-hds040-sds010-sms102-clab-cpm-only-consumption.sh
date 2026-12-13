@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-SCOPE: construction-only source scanner with seeded negatives; no lab topology
 # GAMP-ID: FS-310-HDS-040-SDS-010-SMS-102
 # Construction test: CLAB Renderer CPM-Only Consumption
 # Proves: CLAB renderer consumes ONLY CPM-mediated output (no direct

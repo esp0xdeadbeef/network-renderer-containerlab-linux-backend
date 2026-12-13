@@ -57,37 +57,29 @@ failures=0
 # The function emits a JSON status marker with serviceName, phase, timestamp,
 # workDirectory, topology, artifactDirectory, commandSurface, result, failureReason.
 # ---------------------------------------------------------------------------
+# Extract the production write_status function from host-module.nix. The case
+# must exercise the same marker writer the renderer service runs, not a local
+# copy that can drift from it.
+production_write_status="${tmp_dir}/production-write-status.sh"
+awk '/^        write_status\(\) \{/ {flag=1} flag {print substr($0, 9)} flag && /^        \}$/ {exit}' \
+  "${repo_root}/host-module.nix" >"${production_write_status}"
+sed -i "s/''\${/\${/g" "${production_write_status}"
+# shellcheck source=/dev/null
+source "${production_write_status}"
+eval "$(declare -f write_status | sed '1s/^write_status/production_write_status/')"
+unset -f write_status
+
 write_status() {
   local result="$1"
   local status_phase="$2"
   local failure_reason="${3:-}"
-  local work_dir="${4:-/persist/s-router-clab/live-boot}"
-  local artifact_dir="${work_dir}/network-artifacts"
-  local service_name="s-router-clab-render-live"
-  local status_marker="${work_dir}/s-router-clab-render-live-status.json"
-
-  mkdir -p "${work_dir}"
-  jq -S -n \
-    --arg serviceName "${service_name}" \
-    --arg phase "${status_phase}" \
-    --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    --arg workDirectory "${work_dir}" \
-    --arg topology "${work_dir}/fabric.clab.yml" \
-    --arg artifactDirectory "${artifact_dir}" \
-    --arg commandSurface "${service_name}" \
-    --arg result "${result}" \
-    --arg failureReason "${failure_reason}" \
-    '{
-      serviceName: $serviceName,
-      phase: $phase,
-      timestamp: $timestamp,
-      workDirectory: $workDirectory,
-      topology: $topology,
-      artifactDirectory: $artifactDirectory,
-      commandSurface: $commandSurface,
-      result: $result,
-      failureReason: $failureReason
-    }' > "${status_marker}"
+  local case_dir="$4"
+  work_dir="${case_dir}"
+  artifact_dir="${case_dir}/network-artifacts"
+  service_name="s-router-clab-render-live"
+  status_marker="${case_dir}/s-router-clab-render-live-status.json"
+  mkdir -p "${case_dir}"
+  production_write_status "${result}" "${status_phase}" "${failure_reason}"
 }
 
 # ---------------------------------------------------------------------------
@@ -95,54 +87,17 @@ write_status() {
 # Checks that clab-fabric-* containers are running and have non-loopback
 # interfaces via docker ps + docker exec.
 # ---------------------------------------------------------------------------
+# Extract the production verify-containerlab-deploy script from host-module.nix
+# and execute that script against the fake Docker substrate.
+production_verify="${tmp_dir}/production-verify-containerlab-deploy.sh"
+awk '/cat > "\$work_dir\/verify-containerlab-deploy.sh" <<.VERIFY_CLAB./ {flag=1;next} /^        VERIFY_CLAB$/ {flag=0} flag {print substr($0, 9)}' \
+  "${repo_root}/host-module.nix" >"${production_verify}"
+sed -i "s/''\${/\${/g" "${production_verify}"
+bash -n "${production_verify}"
+
 verify_containers() {
   local topology_file="${1:-${non_empty_topology}}"
-  local containers
-  containers="$(docker ps --format '{{.Names}}' | grep '^clab-fabric-' || true)"
-
-  test -n "${containers}" || {
-    if grep -Eq '^[[:space:]]+nodes:[[:space:]]*\{\}[[:space:]]*$' "${topology_file}"; then
-      echo "empty containerlab topology; no containers expected"
-      return 0
-    fi
-    echo "no clab-fabric containers are running after deploy" >&2
-    return 1
-  }
-
-  while IFS= read -r container; do
-    local count
-    count="$(
-      timeout 10 docker exec "${container}" sh -c \
-        'find /sys/class/net -mindepth 1 -maxdepth 1 ! -name lo | wc -l'
-    )" || {
-      docker inspect "${container}" >/dev/null 2>&1 || true
-      echo "container ${container} did not answer non-loopback interface probe within 10s" >&2
-      return 1
-    }
-    if [ "${count}" -lt 1 ]; then
-      timeout 10 docker exec "${container}" ip -br link || true
-      echo "container ${container} has no non-loopback interfaces after deploy" >&2
-      return 1
-    fi
-    local health
-    health="$(
-      timeout 10 docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "${container}"
-    )" || {
-      echo "container ${container} health status could not be inspected" >&2
-      return 1
-    }
-    case "${health}" in
-      healthy|none)
-        ;;
-      *)
-        echo "container ${container} health check is ${health}" >&2
-        return 1
-        ;;
-    esac
-  done <<EOF
-${containers}
-EOF
-  return 0
+  bash "${production_verify}" "${topology_file}"
 }
 
 # ===========================================================================

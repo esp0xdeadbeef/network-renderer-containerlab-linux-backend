@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-SCOPE: construction-only DNS requester fixture unit test; no lab topology
 # GAMP-ID: FS-540-HDS-020-SDS-010-SMS-010
 # CLAB Recursive DNS Requester Fixture Construction Test
 #

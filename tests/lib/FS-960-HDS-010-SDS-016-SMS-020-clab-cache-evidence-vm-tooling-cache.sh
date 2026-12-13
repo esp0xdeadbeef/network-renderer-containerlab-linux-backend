@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-SCOPE: library helper for host/VM tooling cache staging; not a test entrypoint
 set -euo pipefail
 
 ensure_host_tooling_image_cache() {

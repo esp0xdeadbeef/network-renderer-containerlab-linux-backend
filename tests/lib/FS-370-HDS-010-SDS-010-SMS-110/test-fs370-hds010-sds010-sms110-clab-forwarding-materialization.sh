@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-SCOPE: construction-only renderer unit test with synthetic canonical data; no lab topology
 # GAMP-ID: FS-370-HDS-010-SDS-010-SMS-110
 # Construction test: CLAB Forwarding Materialization
 # Proves: CLAB renderer materializes FS-370 forwarding predicates

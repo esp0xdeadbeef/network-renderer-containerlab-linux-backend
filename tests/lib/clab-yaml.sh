@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-SCOPE: library helper sourced by CLAB topology tests; not a test entrypoint
 set -euo pipefail
 
 assert_node_exec() {
