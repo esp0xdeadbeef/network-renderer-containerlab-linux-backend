@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # GAMP-ID: FS-960-HDS-010-SDS-016-SMS-020
-# GAMP-SCOPE: software-module-test (CMC focused test)
+# GAMP-SCOPE: construction-only fake-Docker/static contract test; no real Docker
+# daemon, image build, or nixos-shell VM is started
 # Tests CLAB Docker/VM tooling readiness: pinned base image, FRR binaries,
 # tooling package commands, build/save/verify ordering, and cache evidence
-# JSON emission. Validates the Dockerfile, build.sh, and VM runner together.
-# Non-destructive: read-only grep checks on source files.
+# JSON emission. Executes the production run-in-vm.sh readiness/deploy
+# functions and build.sh cache builder against fake Docker/Containerlab
+# binaries; Dockerfile package/digest declarations remain source-contract
+# checks. This is not proof of a built image or live VM behavior.
 #
 # FS-780-HDS-010-SDS-010-SMS-020 Acceptance Predicates:
 #  1. Docker wait/readiness in VM runner (run-in-vm.sh)
@@ -269,6 +272,206 @@ if grep -q 'skipped: no main-table default route' "${repo_root}/run-in-vm.sh" &&
   echo "PASS test14: run-in-vm diagnostics skip nodes without main default routes"
 else
   echo "FAIL test14: run-in-vm still emits false main-table internet probes" >&2
+  failures=$((failures + 1))
+fi
+
+# ---------------------------------------------------------------------------
+# Behavioral construction checks with a fake Docker/Containerlab substrate:
+# execute the production run-in-vm.sh readiness/deploy functions and the real
+# build.sh cache builder. No real Docker daemon, image build, or VM is started.
+# ---------------------------------------------------------------------------
+exec_tmp="$(mktemp -d)"
+trap 'rm -rf "${exec_tmp}"' EXIT
+vm_funcs="${exec_tmp}/run-in-vm-functions.sh"
+{
+  awk '$0 == "wait_for_docker() {" { f = 1 } f { print } f && $0 == "}" { exit }' "${script}"
+  awk '$0 == "stop_containerlab_deploy() {" { f = 1 } f { print } f && $0 == "}" { exit }' "${script}"
+  awk '$0 == "run_containerlab_deploy_once() {" { f = 1 } f { print } f && $0 == "}" { exit }' "${script}"
+  awk '$0 == "deploy_containerlab() {" { f = 1 } f { print } f && $0 == "}" { exit }' "${script}"
+} >"${vm_funcs}"
+bash -n "${vm_funcs}"
+
+vm_bin="${exec_tmp}/vm-bin"
+mkdir -p "${vm_bin}"
+cat >"${vm_bin}/timeout" <<'SH'
+#!/usr/bin/env bash
+if [[ "${1:-}" == "--foreground" ]]; then shift; fi
+if (($# > 0)); then shift; fi
+exec "$@"
+SH
+cat >"${vm_bin}/systemctl" <<'SH'
+#!/usr/bin/env bash
+exit 0
+SH
+cat >"${vm_bin}/docker" <<'SH'
+#!/usr/bin/env bash
+if [[ "${FAKE_VM_DOCKER_MODE:-ok}" == "permission" ]]; then
+  echo "Got permission denied while trying to connect to the Docker daemon socket" >&2
+  exit 1
+fi
+exit 0
+SH
+cat >"${vm_bin}/containerlab" <<'SH'
+#!/usr/bin/env bash
+printf 'ERRO injected deploy failure\n'
+exit 0
+SH
+chmod +x "${vm_bin}/timeout" "${vm_bin}/systemctl" "${vm_bin}/docker" "${vm_bin}/containerlab"
+
+if (
+  export PATH="${vm_bin}:${PATH}"
+  source "${vm_funcs}"
+  docker_wait_seconds=1
+  docker_info_timeout_seconds=1
+  systemctl_timeout_seconds=1
+  CLAB_TEST_EUID=0
+  wait_for_docker
+) >/dev/null 2>"${exec_tmp}/wait-ok.err"; then
+  echo "PASS test15: run-in-vm wait_for_docker accepts a ready daemon"
+else
+  echo "FAIL test15: run-in-vm wait_for_docker rejected a ready daemon" >&2
+  cat "${exec_tmp}/wait-ok.err" >&2
+  failures=$((failures + 1))
+fi
+
+if (
+  export PATH="${vm_bin}:${PATH}"
+  source "${vm_funcs}"
+  docker_wait_seconds=1
+  docker_info_timeout_seconds=1
+  systemctl_timeout_seconds=1
+  CLAB_TEST_EUID=0
+  export FAKE_VM_DOCKER_MODE=permission
+  wait_for_docker
+) >/dev/null 2>"${exec_tmp}/wait-deny.err"; then
+  echo "FAIL test15: run-in-vm wait_for_docker accepted permission denial" >&2
+  failures=$((failures + 1))
+elif grep -q 'docker permission denied' "${exec_tmp}/wait-deny.err"; then
+  echo "PASS test15: run-in-vm wait_for_docker distinguishes permission denial"
+else
+  echo "FAIL test15: run-in-vm wait_for_docker failed without permission diagnostic" >&2
+  cat "${exec_tmp}/wait-deny.err" >&2
+  failures=$((failures + 1))
+fi
+
+set +e
+(
+  export PATH="${vm_bin}:${PATH}"
+  source "${vm_funcs}"
+  topo_file="${exec_tmp}/fabric.clab.yml"
+  printf 'name: fabric\n' >"${topo_file}"
+  deploy_timeout_seconds=10
+  deploy_idle_timeout_seconds=1
+  deploy_attempts=1
+  deploy_retry_delay_seconds=0
+  deploy_max_workers=1
+  containerlab_api_timeout=1s
+  deploy_containerlab
+) >"${exec_tmp}/deploy-erro.out" 2>"${exec_tmp}/deploy-erro.err"
+deploy_erro_rc=$?
+set -e
+if [[ "${deploy_erro_rc}" != "0" ]] \
+  && grep -q 'Containerlab deploy emitted ERRO; stopping attempt' "${exec_tmp}/deploy-erro.err"; then
+  echo "PASS test15: run-in-vm deploy_containerlab fails closed on Containerlab ERRO"
+else
+  echo "FAIL test15: run-in-vm deploy_containerlab accepted ERRO output (rc=${deploy_erro_rc})" >&2
+  cat "${exec_tmp}/deploy-erro.out" "${exec_tmp}/deploy-erro.err" >&2
+  failures=$((failures + 1))
+fi
+
+build_bin="${exec_tmp}/build-bin"
+mkdir -p "${build_bin}"
+cat >"${build_bin}/docker" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+state_dir="${FAKE_DOCKER_STATE_DIR:?}"
+call_log="${FAKE_DOCKER_CALL_LOG:?}"
+image_id_file="${state_dir}/image-id"
+case "${1:-}" in
+  image)
+    [[ "${2:-}" == "inspect" ]] || exit 2
+    format=""
+    if [[ "${3:-}" == "--format" ]]; then format="${4:-}"; fi
+    [[ -f "${image_id_file}" ]] || exit 1
+    if [[ "${format}" == *".Config.Labels"* ]]; then
+      printf '%s\n' "${CLAB_FRR_TOOLING_CACHE_KEY}"
+    else
+      cat "${image_id_file}"
+    fi
+    ;;
+  build)
+    printf 'build\n' >>"${call_log}"
+    printf 'sha256:built-readiness\n' >"${image_id_file}"
+    ;;
+  run)
+    printf 'verify\n' >>"${call_log}"
+    shift
+    script_arg=""
+    while (($# > 0)); do
+      script_arg="$1"
+      shift
+    done
+    [[ "${script_arg}" == *"command -v"* ]] || { echo "missing tool verification script" >&2; exit 1; }
+    grep -Fq 'test -x /usr/lib/frr/staticd' <<<"${script_arg}" || exit 1
+    ;;
+  save)
+    printf 'save\n' >>"${call_log}"
+    shift
+    output=""
+    while (($# > 0)); do
+      case "$1" in
+        -o) output="$2"; shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    [[ -n "${output}" ]] || exit 2
+    mkdir -p "$(dirname "${output}")"
+    printf 'fake image tar\n' >"${output}"
+    ;;
+  *) exit 2 ;;
+esac
+SH
+chmod +x "${build_bin}/docker"
+
+build_case="${exec_tmp}/build-case"
+mkdir -p "${build_case}/cache" "${build_case}/state"
+build_tar="${build_case}/cache/tooling.tar"
+build_evidence="${build_case}/evidence.json"
+build_calls="${build_case}/calls.log"
+: >"${build_calls}"
+if (
+  export PATH="${build_bin}:${PATH}"
+  export FAKE_DOCKER_STATE_DIR="${build_case}/state"
+  export FAKE_DOCKER_CALL_LOG="${build_calls}"
+  export CLAB_FRR_TOOLING_IMAGE="fake-readiness-tooling:latest"
+  export CLAB_FRR_TOOLING_CACHE_KEY="readiness-cache-key"
+  export CLAB_FRR_TOOLING_CACHE_DIR="${build_case}/cache"
+  export CLAB_FRR_TOOLING_CACHE_TAR="${build_tar}"
+  export CLAB_FRR_TOOLING_CACHE_IMAGE_ID_FILE="${build_tar}.image-id"
+  export CLAB_FRR_TOOLING_CACHE_EVIDENCE_JSON="${build_evidence}"
+  export CLAB_FRR_TOOLING_SAVE_CACHE=1
+  export CLAB_FRR_TOOLING_ALLOW_EXISTING_IMAGE=0
+  "${build_script}"
+) >"${exec_tmp}/build.out" 2>"${exec_tmp}/build.err" \
+  && [[ -s "${build_tar}" ]] \
+  && [[ "$(tr '\n' ' ' <"${build_calls}")" == "build verify save " ]] \
+  && python3 - "${build_evidence}" <<'PY'
+import json
+import sys
+from pathlib import Path
+payload = json.loads(Path(sys.argv[1]).read_text())
+assert payload["schema"] == "clab-frr-tooling-cache-evidence.v1"
+assert payload["cachePresentAtStart"] is False
+assert payload["imageBuilt"] is True
+assert payload["cacheSaved"] is True
+assert payload["finalImageId"] == "sha256:built-readiness"
+PY
+then
+  echo "PASS test15: build.sh builds, verifies, then saves cache with matching evidence"
+else
+  echo "FAIL test15: build.sh did not execute build -> verify -> save with cache evidence" >&2
+  cat "${exec_tmp}/build.out" "${exec_tmp}/build.err" >&2
+  cat "${build_calls}" >&2 || true
   failures=$((failures + 1))
 fi
 

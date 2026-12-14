@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GAMP-SCOPE: construction-only source scanner with seeded negatives; no lab topology
+# GAMP-SCOPE: construction-only source gates plus production fail-closed execution; no lab topology
 # GAMP-ID: FS-310-HDS-030-SDS-010-SMS-112
 # Construction test: CLAB Renderer Fail-Closed Contract
 # Proves: CLAB renderer throws on missing required fields (fail-closed),
@@ -275,6 +275,99 @@ def _generate_topology(cpm_data):
         print("    PASS: seeded negative 2 — scanner detects `except Exception: pass`")
     else:
         fail("seeded negative 2 — scanner FAILED to detect `except Exception: pass` in injected .py file")
+
+# ── CHECK 5: production fail-closed behavior, not only source spelling ──
+print("\n=== Check 5: production gates reject absent required fields ===")
+
+import json
+import subprocess
+
+from clabgen.canonical_bundle import control_plane_envelope
+from clabgen.s88.CM.access_advertisements import _dhcp4_config
+
+
+def expect_rejection(label, fn, *needles):
+    try:
+        fn()
+    except Exception as exc:  # noqa: BLE001 - fail-closed gate must raise
+        message = str(exc)
+        missing = [needle for needle in needles if needle not in message]
+        if missing:
+            fail(f"{label}: raised wrong diagnostic, missing {missing}: {message}")
+        else:
+            print(f"  PASS: {label}")
+        return
+    fail(f"{label}: accepted invalid input instead of failing closed")
+
+
+expect_rejection(
+    "canonical gate rejects raw control-plane payload",
+    lambda: control_plane_envelope({"control_plane_model": {"data": {}}}),
+    "GAMP-MODEL-BOUNDARY-VIOLATION",
+)
+expect_rejection(
+    "canonical gate rejects bundle without canonical collections",
+    lambda: control_plane_envelope({
+        "kind": "network-realization-bundle",
+        "bundleIdentity": "missing-canonical",
+        "validation": {"valid": True, "artifactIdentity": "missing-canonical"},
+    }),
+    "GAMP-MODEL-BOUNDARY-VIOLATION",
+    "canonical",
+)
+valid_dhcp_scope = {
+    "subnet": "10.50.20.0/24",
+    "pool": {"start": "10.50.20.100", "end": "10.50.20.200"},
+    "routerAddress": "10.50.20.1",
+    "dnsServers": ["10.50.20.1"],
+    "domain": "example.local",
+}
+missing_domain = dict(valid_dhcp_scope)
+missing_domain.pop("domain")
+expect_rejection(
+    "DHCPv4 advertisement rejects missing domain",
+    lambda: _dhcp4_config(missing_domain, "eth2"),
+    "domain",
+)
+missing_dns = dict(valid_dhcp_scope)
+missing_dns.pop("dnsServers")
+expect_rejection(
+    "DHCPv4 advertisement rejects missing dnsServers",
+    lambda: _dhcp4_config(missing_dns, "eth2"),
+    "dnsServers",
+)
+
+missing_nix_gate = subprocess.run(
+    [
+        "nix", "eval", "--no-write-lock-file", "--impure", "--raw", "--expr",
+        'builtins.toJSON ((import ./lib/boundary/canonical-input.nix { }).siteRecords { canonical = { }; })',
+    ],
+    capture_output=True,
+    text=True,
+)
+nix_error = missing_nix_gate.stderr + missing_nix_gate.stdout
+if missing_nix_gate.returncode == 0:
+    fail("Nix canonical site reader accepted bundle without canonicalSites.byEnterprise")
+elif "CLAB_CANONICAL_FIELD_MISSING" not in nix_error:
+    fail(f"Nix canonical site reader failed without CLAB_CANONICAL_FIELD_MISSING: {nix_error}")
+else:
+    print("  PASS: Nix canonical site reader fails closed on missing canonicalSites.byEnterprise")
+
+recovery_nix_gate = subprocess.run(
+    [
+        "nix", "eval", "--no-write-lock-file", "--impure", "--raw", "--expr",
+        'builtins.toJSON ((import ./lib/boundary/canonical-input.nix { }).siteRecords { canonical = { canonicalSites = { byEnterprise = { esp = { }; }; }; }; })',
+    ],
+    capture_output=True,
+    text=True,
+)
+if recovery_nix_gate.returncode != 0 or json.loads(recovery_nix_gate.stdout) != {"esp": {}}:
+    fail(
+        "Nix canonical site reader rejected valid canonicalSites.byEnterprise recovery: "
+        f"rc={recovery_nix_gate.returncode} stdout={recovery_nix_gate.stdout!r} stderr={recovery_nix_gate.stderr!r}"
+    )
+else:
+    print("  PASS: Nix canonical site reader returns published canonical site records")
 
 # ── Summary ──
 print(f"\n=== SUMMARY: {failures} failure(s), {warnings} warning(s), {seeded_passed}/2 seeded negatives passed ===")

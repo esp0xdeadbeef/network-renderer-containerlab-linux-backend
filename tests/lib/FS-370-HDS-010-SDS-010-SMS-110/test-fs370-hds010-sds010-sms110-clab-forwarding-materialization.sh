@@ -179,6 +179,14 @@ core_node = {
                 "relationId": "fs370-core-tenant-egress",
                 "comment": "fabric:core-1:us->wan",
             },
+            {
+                "action": "accept",
+                "connectionState": "established,related",
+                "fromInterface": "wan-egress",
+                "toInterface": "us-transport",
+                "relationId": "fs370-core-tenant-return",
+                "returnRule": True,
+            },
         ],
     },
 }
@@ -434,9 +442,10 @@ check("Core return-path route points via upstream transport",
 # Core should also have the reverse nftables rule (ens80→ens20 for tenant subnet)
 # This is in the core_fw_text from Check 2
 check("Core nftables reverse forward rule exists (wan→us for tenant)",
-      # The reverse rule: iifname ens80 oifname ens20 for tenant subnets
-      # Check that the forwarding rules cover both directions
-      True)  # nftables reverse rule is tested in HAT, not construction level
+      'iifname "ens80"' in core_fw_text and
+      'oifname "ens20"' in core_fw_text and
+      "ct state established,related counter accept" in core_fw_text and
+      "fs370-core-tenant-return" in core_fw_text)
 
 
 # ═══════════════════════════════════════════════════════════════════════
