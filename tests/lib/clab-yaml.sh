@@ -1,23 +1,10 @@
 #!/usr/bin/env bash
 # GAMP-SCOPE: library helper sourced by CLAB topology tests; not a test entrypoint
+# The implementation and direct self-test live in the trace-named helper.
 set -euo pipefail
-
-assert_node_exec() {
-  local mode="$1"
-  local topology="$2"
-  local node="$3"
-  local needle="$4"
-  local system
-
-  case "$(uname -m)" in
-    x86_64) system="x86_64-linux" ;;
-    aarch64|arm64) system="aarch64-linux" ;;
-    *) echo "unsupported test host architecture: $(uname -m)" >&2; return 1 ;;
-  esac
-
-  nix shell --no-write-lock-file --inputs-from "${repo_root}" --impure \
-    --expr "(builtins.getFlake (toString ${repo_root})).inputs.nixpkgs.legacyPackages.${system}.python3.withPackages (ps: [ ps.pyyaml ])" \
-    -c \
-    python3 "${repo_root}/tests/lib/clab_yaml/assert_node_exec.py" \
-      "${mode}" "${topology}" "${node}" "${needle}"
-}
+_here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${_here}/FS-310-HDS-030-SDS-010-SMS-112-render-clab-example-clab-yaml.sh"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  clab_yaml_self_test
+  echo "PASS clab-yaml helper"
+fi

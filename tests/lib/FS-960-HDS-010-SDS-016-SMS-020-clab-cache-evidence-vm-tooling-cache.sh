@@ -57,3 +57,59 @@ stage_tooling_cache_into_vm() {
   scp_vm_file "${host_image_cache_tar}" "${vm_image_cache_tar}"
   scp_vm_file "${host_image_cache_id}" "${vm_image_cache_id}"
 }
+
+tooling_cache_self_test() {
+  local tmp
+  tmp="$(mktemp -d)"
+  mkdir -p "${tmp}/bin" "${tmp}/cache"
+  cat >"${tmp}/bin/docker" <<'DOCKER'
+#!/usr/bin/env bash
+set -euo pipefail
+case "${1:-}" in
+  version) exit 0 ;;
+  image)
+    if [[ " $* " == *" --format "** ]]; then
+      printf 'sha256:selftest\n'
+    fi
+    exit 0
+    ;;
+  save)
+    shift
+    out=""
+    while (($# > 0)); do
+      case "$1" in
+        -o) out="$2"; shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    [[ -n "${out}" ]] || exit 2
+    mkdir -p "$(dirname "${out}")"
+    printf 'fake image tar\n' >"${out}"
+    ;;
+  *) exit 2 ;;
+esac
+DOCKER
+  chmod +x "${tmp}/bin/docker"
+  (
+    export PATH="${tmp}/bin:${PATH}"
+    repo_root="${tmp}"
+    host_cache_root="${tmp}/cache"
+    host_image_cache_tar="${tmp}/cache/tooling.tar"
+    host_image_cache_id="${tmp}/cache/tooling.image-id"
+    host_image_cache_lock="${tmp}/cache/lock"
+    tooling_image="fake-tooling:selftest"
+    host_tooling_cache_available=1
+    log() { :; }
+    ensure_host_tooling_image_cache
+    [[ -s "${host_image_cache_tar}" ]] || { echo "FAIL tooling-cache helper wrote no tar" >&2; exit 1; }
+    [[ "$(cat "${host_image_cache_id}")" == "sha256:selftest" ]] || { echo "FAIL tooling-cache helper wrote wrong image id" >&2; exit 1; }
+  )
+  local rc=$?
+  rm -rf "${tmp}"
+  return "${rc}"
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  tooling_cache_self_test
+  echo "PASS tooling-cache helper"
+fi
