@@ -25,11 +25,11 @@ failures=0
 
 # ---------------------------------------------------------------------------
 # FS-960-HDS-010-SDS-016-SMS-040 marker artifact ordering check function.
-# This mirrors the ordering logic from the HAT readiness pipeline:
-#   - fabric.clab.yml must not be consumed before render-live complete-success
-#   - Docker containers must not be started before network-artifacts readiness
-#   - Containerlab/Docker inspection must not run before ordering is verified
+# Execute the production gate rather than a test-local mirror so a mutation of
+# the consumed readiness logic fails this case.
 # ---------------------------------------------------------------------------
+# shellcheck source=../../scripts/clab-artifact-ordering-gate.sh
+source "${repo_root}/scripts/clab-artifact-ordering-gate.sh"
 
 # Simulated marker states
 MARKER_COMPLETE_SUCCESS='{"serviceName":"s-router-clab-render-live","phase":"complete","result":"success"}'
@@ -37,55 +37,6 @@ MARKER_NOT_COMPLETE='{"serviceName":"s-router-clab-render-live","phase":"contain
 MARKER_WRONG_SERVICE='{"serviceName":"s-router-clab-deploy-live-boot","phase":"complete","result":"success"}'
 ARTIFACTS_READY_MARKER='{"network-artifacts":"ready","timestamp":"2026-06-17T12:00:00Z"}'
 ARTIFACTS_NOT_READY_MARKER='{"network-artifacts":"pending","timestamp":"2026-06-17T12:00:00Z"}'
-
-check_marker_artifact_ordering() {
-  local marker_json="$1"
-  local artifacts_json="$2"
-  local action="$3"  # "consume-fabric", "start-containers", or "inspect-containerlab"
-
-  local phase result service_name artifacts_state
-
-  phase="$(echo "${marker_json}" | jq -r '.phase // ""')"
-  result="$(echo "${marker_json}" | jq -r '.result // ""')"
-  service_name="$(echo "${marker_json}" | jq -r '.serviceName // ""')"
-  artifacts_state="$(echo "${artifacts_json}" | jq -r '.["network-artifacts"] // ""')"
-
-  # Gate 1: render-live marker must be from the correct service
-  if [[ "${service_name}" != "s-router-clab-render-live" ]]; then
-    echo "diagnostic.render-live-signal-missing: expected marker from s-router-clab-render-live, got ${service_name:-none}" >&2
-    return 1
-  fi
-
-  # Gate 2: marker must be complete-success before fabric.clab.yml consumption
-  if [[ "${action}" == "consume-fabric" ]]; then
-    if [[ "${phase}" != "complete" || "${result}" != "success" ]]; then
-      echo "diagnostic.render-live-signal-missing: cannot consume fabric.clab.yml before render-live complete-success (phase=${phase:-none}, result=${result:-none})" >&2
-      return 2
-    fi
-  fi
-
-  # Gate 3: network-artifacts must be ready before Docker container startup
-  if [[ "${action}" == "start-containers" ]]; then
-    if [[ "${phase}" != "complete" || "${result}" != "success" ]]; then
-      echo "diagnostic.render-live-signal-missing: cannot start containers before render-live complete-success (phase=${phase:-none}, result=${result:-none})" >&2
-      return 2
-    fi
-    if [[ "${artifacts_state}" != "ready" ]]; then
-      echo "diagnostic.premature-container-start: cannot start Docker containers before network-artifacts readiness (state=${artifacts_state:-none})" >&2
-      return 3
-    fi
-  fi
-
-  # Gate 4: containerlab state inspection must wait for marker and artifacts.
-  if [[ "${action}" == "inspect-containerlab" ]]; then
-    if [[ "${phase}" != "complete" || "${result}" != "success" || "${artifacts_state}" != "ready" ]]; then
-      echo "diagnostic.artifact-ordering-violation: cannot inspect Docker/containerlab state before render-live complete-success and network-artifacts readiness (phase=${phase:-none}, result=${result:-none}, artifacts=${artifacts_state:-none})" >&2
-      return 4
-    fi
-  fi
-
-  return 0
-}
 
 # ===========================================================================
 # Test 1: Positive — complete-success marker allows fabric.clab.yml consumption
