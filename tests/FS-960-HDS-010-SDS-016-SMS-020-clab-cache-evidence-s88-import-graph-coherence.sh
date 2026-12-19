@@ -677,6 +677,9 @@ if ((${#orphaned[@]} > 0)); then
        This graph resolves both languages transitively and accounts for constructed paths
        separately, so an entry here is not a resolver artefact." \
     "${read_pointer}"
+  # Pin the number of orphaned files, not the single grouped issue, so adding or
+  # removing one orphan moves the count instead of hiding inside S88-G3=1.
+  issue_counts["S88-G3"]=${#orphaned[@]}
   {
     echo "  orphaned by level:"
     for level in "${!by_level[@]}"; do

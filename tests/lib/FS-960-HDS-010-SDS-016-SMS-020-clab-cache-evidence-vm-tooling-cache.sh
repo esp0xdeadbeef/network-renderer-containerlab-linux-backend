@@ -103,6 +103,20 @@ DOCKER
     ensure_host_tooling_image_cache
     [[ -s "${host_image_cache_tar}" ]] || { echo "FAIL tooling-cache helper wrote no tar" >&2; exit 1; }
     [[ "$(cat "${host_image_cache_id}")" == "sha256:selftest" ]] || { echo "FAIL tooling-cache helper wrote wrong image id" >&2; exit 1; }
+    scp_log="${tmp}/scp.log"
+    vm_image_cache_tar="${tmp}/vm-cache/tooling.tar"
+    vm_image_cache_id="${tmp}/vm-cache/tooling.image-id"
+    : > "${scp_log}"
+    fake_vm_id=""
+    ssh_vm_once() { printf '%s\n' "${fake_vm_id}"; }
+    scp_vm_file() { printf '%s\n' "$1" >> "${scp_log}"; }
+    stage_tooling_cache_into_vm
+    grep -Fq "${host_image_cache_tar}" "${scp_log}" || { echo "FAIL tooling-cache helper did not stage the cache tar" >&2; exit 1; }
+    grep -Fq "${host_image_cache_id}" "${scp_log}" || { echo "FAIL tooling-cache helper did not stage the cache image id" >&2; exit 1; }
+    : > "${scp_log}"
+    fake_vm_id="sha256:selftest"
+    stage_tooling_cache_into_vm
+    [[ ! -s "${scp_log}" ]] || { echo "FAIL tooling-cache helper restaged an already-current VM cache" >&2; exit 1; }
   )
   local rc=$?
   rm -rf "${tmp}"

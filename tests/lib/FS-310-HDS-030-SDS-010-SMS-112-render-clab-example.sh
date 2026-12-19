@@ -144,7 +144,7 @@ assert_topology_absent() {
 }
 
 render_clab_example_self_test() {
-  local tmp_dir
+  local tmp_dir fake_bin labs out fail_out
   tmp_dir="$(mktemp -d)"
   cat >"${tmp_dir}/topology.yml" <<'YAML'
 topology:
@@ -169,6 +169,91 @@ YAML
   if ( assert_topology_absent "${tmp_dir}/topology.yml" "echo alpha" ) >/dev/null 2>&1; then
     rm -rf "${tmp_dir}"
     echo "FAIL render-clab-example helper accepted an unexpected topology assertion" >&2
+    return 1
+  fi
+
+  fake_bin="${tmp_dir}/bin"
+  labs="${tmp_dir}/labs"
+  out="${tmp_dir}/out"
+  fail_out="${tmp_dir}/fail-out"
+  mkdir -p "${fake_bin}" "${labs}/examples/test-example" "${out}" "${fail_out}"
+  printf '{ }\n' >"${labs}/examples/test-example/intent.nix"
+  printf '{ }\n' >"${labs}/examples/test-example/inventory-clab.nix"
+  cat >"${fake_bin}/nix" <<'NIX'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >>"${FAKE_NIX_LOG:?}"
+joined=" $* "
+if [[ "$joined" == *"compileAndBuild"* ]]; then
+  if [[ "${FAKE_NIX_COMPILE_FAIL:-0}" == "1" ]]; then
+    echo "fake compile failure" >&2
+    exit 42
+  fi
+  printf '{"control_plane_model":{"data":{}}}\n'
+  exit 0
+fi
+if [[ "$joined" == *"inventory-clab.nix"* ]]; then
+  printf '{}\n'
+  exit 0
+fi
+if [[ "$joined" == *"realization.lib.realize"* ]]; then
+  printf '{"kind":"network-realization-bundle","bundleIdentity":"fake","validation":{"valid":true,"artifactIdentity":"fake"},"canonical":{}}\n'
+  exit 0
+fi
+if [[ "${1:-}" == "run" ]]; then
+  for arg in "$@"; do
+    case "${arg}" in
+      *.clab.yml)
+        printf 'topology:\n  nodes:\n    fake-node:\n      exec:\n        - echo rendered\n' >"${arg}"
+        ;;
+      *vm-bridges-generated.nix)
+        printf '{ }\n' >"${arg}"
+        ;;
+    esac
+  done
+  exit 0
+fi
+echo "unexpected fake nix invocation: $*" >&2
+exit 1
+NIX
+  chmod +x "${fake_bin}/nix"
+
+  if ! PATH="${fake_bin}:${PATH}" \
+    NETWORK_INPUT_PATH_NETWORK_LABS="${labs}" \
+    FAKE_NIX_LOG="${tmp_dir}/nix-success.log" \
+    render_clab_example test-example "${out}"; then
+    rm -rf "${tmp_dir}"
+    echo "FAIL render-clab-example helper failed the controlled render path" >&2
+    return 1
+  fi
+  [[ -s "${out}/fabric.clab.yml" ]] \
+    || { rm -rf "${tmp_dir}"; echo "FAIL render-clab-example helper produced no topology" >&2; return 1; }
+  assert_node_contains "${out}/fabric.clab.yml" fake-node "echo rendered"
+  grep -Fq 'compileAndBuild' "${tmp_dir}/nix-success.log" \
+    || { rm -rf "${tmp_dir}"; echo "FAIL render-clab-example helper skipped CPM compile" >&2; return 1; }
+  grep -Fq 'realization.lib.realize' "${tmp_dir}/nix-success.log" \
+    || { rm -rf "${tmp_dir}"; echo "FAIL render-clab-example helper skipped canonical release" >&2; return 1; }
+  grep -Fq 'generate-clab-config' "${tmp_dir}/nix-success.log" \
+    || { rm -rf "${tmp_dir}"; echo "FAIL render-clab-example helper skipped renderer invocation" >&2; return 1; }
+
+  if PATH="${fake_bin}:${PATH}" \
+    NETWORK_INPUT_PATH_NETWORK_LABS="${labs}" \
+    FAKE_NIX_LOG="${tmp_dir}/nix-fail.log" \
+    FAKE_NIX_COMPILE_FAIL=1 \
+    render_clab_example test-example "${fail_out}" >/dev/null 2>&1; then
+    rm -rf "${tmp_dir}"
+    echo "FAIL render-clab-example helper accepted a failed CPM compile" >&2
+    return 1
+  fi
+  if [[ ! -f "${tmp_dir}/nix-fail.log" ]] \
+    || ! grep -Fq 'compileAndBuild' "${tmp_dir}/nix-fail.log"; then
+    rm -rf "${tmp_dir}"
+    echo "FAIL render-clab-example helper did not attempt the failing CPM compile" >&2
+    return 1
+  fi
+  if grep -Fq 'generate-clab-config' "${tmp_dir}/nix-fail.log"; then
+    rm -rf "${tmp_dir}"
+    echo "FAIL render-clab-example helper invoked the renderer after a failed CPM compile" >&2
     return 1
   fi
   rm -rf "${tmp_dir}"
