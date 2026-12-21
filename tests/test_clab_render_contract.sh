@@ -40,16 +40,18 @@ assert "br-uplink0" in ba.read_text() and "bridgeNetworks" in ba.read_text(), "b
 PY
 
 # A raw CPM payload is not a canonical renderer input and must fail closed.
+CLAB_RAW_INTENT_PATH="${example}/intent.nix" \
+CLAB_RAW_INVENTORY_PATH="${example}/inventory-nixos.nix" \
 nix eval --extra-experimental-features 'nix-command flakes' --impure --json --no-write-lock-file \
   --override-input network-labs "path:${network_workspace_root}/network-labs" \
   --override-input network-forwarding-model "path:${network_workspace_root}/network-forwarding-model" \
   --override-input network-compiler "path:${network_workspace_root}/network-compiler" \
   "path:${network_workspace_root}/network-control-plane-model#lib.x86_64-linux" --apply '
     lib: lib.compileAndBuildFromPaths {
-      inputPath = "/home/deadbeef/github/network-labs/examples/single-wan-uplink-static-egress/intent.nix";
-      inventoryPath = "/home/deadbeef/github/network-labs/examples/single-wan-uplink-static-egress/inventory-nixos.nix";
+      inputPath = builtins.getEnv "CLAB_RAW_INTENT_PATH";
+      inventoryPath = builtins.getEnv "CLAB_RAW_INVENTORY_PATH";
     }
-  ' > "${tmp}/raw-cpm.json" 2>/dev/null
+  ' > "${tmp}/raw-cpm.json"
 if ( cd "$repo_root" && nix run --extra-experimental-features 'nix-command flakes' --no-write-lock-file "path:${repo_root}#generate-clab-config" -- "${tmp}/raw-cpm.json" "${tmp}/bad.yml" "${tmp}/bad.nix" ) >"${tmp}/raw.log" 2>&1; then
   echo "FAIL clab contract: raw CPM payload was accepted" >&2
   exit 1
