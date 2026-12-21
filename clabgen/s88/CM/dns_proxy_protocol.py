@@ -5,7 +5,7 @@ import struct
 
 logger = logging.getLogger(__name__)
 
-_TRACE = "FS-310-HDS-010-SDS-010-SMS-110"
+_TRACE = "FS-310"
 
 
 def encode_name(name):

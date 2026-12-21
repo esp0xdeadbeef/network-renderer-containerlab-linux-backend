@@ -18,7 +18,7 @@ def _list(value: Any) -> List[Any]:
 
 
 def _enabled(scope: Dict[str, Any]) -> bool:
-    # FS-310-HDS-010-SDS-010-SMS-110: fail-closed — must explicitly be True,
+    # FS-310: fail-closed — must explicitly be True,
     # not merely non-False. Only explicit boolean True enables.
     return scope.get("enabled") is True
 

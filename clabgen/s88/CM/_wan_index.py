@@ -2,7 +2,7 @@
 
 This counter persists across render() calls. It was previously used for
 static IP and SNAT assignment from the VLAN4 pool; after the switch to
-DHCP for WAN interfaces (FS-380-HDS-010-SDS-010-SMS-060-CMC), only
+DHCP for WAN interfaces (FS-380), only
 reset_wan_index() is used by topology.py to reset the counter between
 topology renders.
 """

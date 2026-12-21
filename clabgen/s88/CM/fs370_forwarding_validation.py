@@ -77,7 +77,7 @@ def _validate_no_bad_comments(commands: List[str]) -> None:
     for command in commands:
         if "nft" in command and "no-uplink" in command:
             raise ValueError(
-                "wrong-comment diagnostic: FS-370-HDS-010-SDS-010-SMS-110 "
+                "wrong-comment diagnostic: FS-370 "
                 "renderer emitted no-uplink on an internet-covered fabric path"
             )
 
@@ -116,7 +116,7 @@ def _validate_forward_accepts(
         ):
             continue
         raise ValueError(
-            "missing-tenant-accept diagnostic: FS-370-HDS-010-SDS-010-SMS-110 "
+            "missing-tenant-accept diagnostic: FS-370 "
             f"missing accept rule for {from_eth}->{to_eth}"
         )
 
@@ -126,7 +126,7 @@ def _validate_access_routes(node: Dict[str, Any], eth_map: Dict[str, str], text:
         if fragment in text:
             continue
         raise ValueError(
-            "missing-selector-route diagnostic: FS-370-HDS-010-SDS-010-SMS-110 "
+            "missing-selector-route diagnostic: FS-370 "
             f"missing access route for {dst}"
         )
 
@@ -142,7 +142,7 @@ def _validate_policy_rules(commands: List[str]) -> None:
         iif = match.group("iif")
         if dst in {"0.0.0.0/0", "::/0"}:
             raise ValueError(
-                "prohibited-default-route diagnostic: FS-370-HDS-010-SDS-010-SMS-110 "
+                "prohibited-default-route diagnostic: FS-370 "
                 f"default-route catch-all on shared interface {iif}"
             )
         key = (family, dst, iif)
@@ -151,7 +151,7 @@ def _validate_policy_rules(commands: List[str]) -> None:
         if previous is not None and previous != value:
             raise ValueError(
                 "diagnostic.priority-inversion-route-capture: "
-                "FS-370-HDS-010-SDS-010-SMS-110 duplicate destination/iif "
+                "FS-370 duplicate destination/iif "
                 f"policy rule for {dst} on {iif}"
             )
         claimed[key] = value
@@ -187,5 +187,5 @@ def validate_fs370_counter_snapshot(
         ):
             raise ValueError(
                 "core-forward-counter-zero diagnostic: "
-                "FS-370-HDS-010-SDS-010-SMS-110 core forward counter stayed at zero"
+                "FS-370 core forward counter stayed at zero"
             )

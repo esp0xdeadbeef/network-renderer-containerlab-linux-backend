@@ -1,1 +1,0 @@
-../shared/FS-320-HDS-010-SDS-010-SMS-020-runtime-interface-mapping.sh

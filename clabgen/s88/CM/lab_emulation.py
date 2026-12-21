@@ -138,7 +138,7 @@ def render_lab_emulation_artifacts(site: SiteModel) -> List[Dict[str, Any]]:
             raise ValueError(
                 f"diagnostic.ambiguous-target-capability: {mode} handoff input "
                 f"requires explicit lab-emulation capability "
-                f"(FS-310-HDS-010-SDS-010-SMS-020)"
+                f"(FS-310)"
             )
         artifact = provider_emulation_artifact(request, mode)
         _validate_limitation_record(artifact, mode)
@@ -166,7 +166,7 @@ def _validate_limitation_record(
 ) -> None:
     """Reject limitation records that create policy authority.
 
-    FS-310-HDS-010-SDS-010-SMS-020 SN2: a limitation record must not
+    FS-310 SN2: a limitation record must not
     include defaultRoute, defaultFirewall, or any field not authorized
     by an explicit CPM contract.
     """
@@ -177,5 +177,5 @@ def _validate_limitation_record(
             f"diagnostic.limitation-record-policy-authority: "
             f"{mode} lab-emulation limitation record includes "
             f"unauthorized policy field(s): {fields} "
-            f"(FS-310-HDS-010-SDS-010-SMS-020)"
+            f"(FS-310)"
         )

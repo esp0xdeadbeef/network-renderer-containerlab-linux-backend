@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-# GAMP: FS-540-HDS-020-SDS-010-SMS-010
+# GAMP: FS-540
 # CLAB Recursive DNS Requester Fixture Module
 #
 # Consumes modeled requester-fixture data and emits a CLAB requester fixture
@@ -79,7 +79,7 @@ def render_dns_requester_fixture(
         ValueError: With diagnostic identifier for missing requester, wrong
             attachment surface, or hardcoded/host-injected DNS behavior.
     """
-    trace_id = "FS-540-HDS-020-SDS-010-SMS-010"
+    trace_id = "FS-540"
 
     # ── N1: Missing modeled requester fixture ──────────────────────────────
     if not requester_fixture or not isinstance(requester_fixture, dict):

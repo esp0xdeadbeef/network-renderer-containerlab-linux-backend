@@ -114,7 +114,7 @@ def render_site_topology(site: SiteModel) -> Dict[str, Any]:
     eth_maps = build_eth_maps(site)
     lab_emulation_artifacts = render_lab_emulation_artifacts(site)
 
-    # FS-320-HDS-050-SDS-010-SMS-010: publish the attachment surface the model named.
+    # FS-320: publish the attachment surface the model named.
     #
     # The CLAB topology carries interfaces as `clab.interface.map` labels and as exec
     # commands, so a surface name that the model attached is otherwise lost from the

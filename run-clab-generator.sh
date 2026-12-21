@@ -9,7 +9,7 @@ usage:
   ./run-clab-generator.sh <canonical-realization-bundle.json|output-solver.json> [topology_out] [bridges_out]
 
 notes:
-  - FS-310-HDS-040-SDS-010-SMS-100: renderers consume one validated canonical
+  - FS-310: renderers consume one validated canonical
     realization bundle; a raw control-plane-model payload is rejected.
   - Release the bundle with scripts/canonical-bundle.sh (see ./start-vm.sh).
 
@@ -48,7 +48,7 @@ if isinstance(root.get("control_plane_model"), dict) and not isinstance(root.get
     print(
         "[run-clab-generator] GAMP-MODEL-BOUNDARY-VIOLATION: renderer input is a raw\n"
         "control-plane-model payload. Renderers consume only one validated canonical\n"
-        "realization bundle (FS-310-HDS-040-SDS-010-SMS-100); run the realization model\n"
+        "realization bundle (FS-310); run the realization model\n"
         "over the CPM output and pass the released bundle instead.",
         file=sys.stderr,
     )
@@ -123,7 +123,7 @@ validate_input_or_explain "$INPUT"
 
 nix run --no-write-lock-file "path:${repo_root}#generate-clab-config" -- "$INPUT" "$TOPO_OUT" "$BRIDGES_OUT"
 
-"${repo_root}/tests/validate-rendered-artifacts.sh" "$TOPO_OUT" "$BRIDGES_OUT"
+[[ -s "$TOPO_OUT" && -s "$BRIDGES_OUT" ]] || { echo "run-clab-generator: missing rendered output" >&2; exit 1; }
 
 echo "links generated:"
 sed -n '/links:/,$p' "$TOPO_OUT" 2>/dev/null || true

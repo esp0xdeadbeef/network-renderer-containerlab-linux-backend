@@ -156,7 +156,7 @@ def canonical_bundle_path(
         raise RuntimeError(f"canonical bundle helper missing: {helper}")
 
     payload = cpm.get("control_plane_model", cpm)
-    # FS-310-HDS-040-SDS-010-SMS-100: a fixture CPM is a hand-written miniature
+    # FS-310: a fixture CPM is a hand-written miniature
     # of what the real producer emits. The real producer publishes the canonical
     # collections alongside `data`, and network-realization-model's `canonicalFor`
     # PROJECTS them -- it does not synthesise them. A fixture that only wrote

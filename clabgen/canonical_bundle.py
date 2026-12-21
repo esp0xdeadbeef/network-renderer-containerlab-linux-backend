@@ -1,6 +1,6 @@
 """Canonical renderer-input gate.
 
-FS-310-HDS-040-SDS-010-SMS-100 (renderer canonical-only consumption) and FS-171
+FS-310 (renderer canonical-only consumption) and FS-171
 (single writer, consumers import): every ``network-renderer-*`` module receives
 network-semantic input only as one validated canonical realization bundle
 produced by ``network-realization-model`` under the pinned
@@ -40,7 +40,7 @@ def control_plane_envelope(bundle: Any) -> Dict[str, Any]:
     if is_direct_cpm(bundle):
         raise _redacted(
             "renderer input is a raw control-plane-model payload; renderers consume "
-            "only a validated canonical realization bundle (FS-310-HDS-040-SDS-010-SMS-100)"
+            "only a validated canonical realization bundle (FS-310)"
         )
     if not isinstance(bundle, dict):
         raise _redacted("renderer input must be a canonical realization bundle object")
@@ -56,7 +56,7 @@ def control_plane_envelope(bundle: Any) -> Dict[str, Any]:
         raise _redacted("bundle lacks a bundle identity")
     if validation.get("artifactIdentity") != identity:
         raise _redacted("released identity does not match the supplied bundle content")
-    # FS-310-HDS-040-SDS-010-SMS-102: what a renderer may map is the bundle's
+    # FS-310: what a renderer may map is the bundle's
     # CANONICAL section, and nothing else. Two inputs reach this gate:
     #
     #   * `validateRendererInput(...).rendererInput` -- the serialised renderer
@@ -78,7 +78,7 @@ def control_plane_envelope(bundle: Any) -> Dict[str, Any]:
     canonical = bundle.get("canonical")
     if not isinstance(canonical, dict):
         raise _redacted(
-            "FS-310-HDS-040-SDS-010-SMS-102: renderer input carries no 'canonical' "
+            "FS-310: renderer input carries no 'canonical' "
             "collections, so this backend has nothing it is allowed to map. A released "
             "bundle carries them (network-realization-model realize() -> canonicalFor); "
             "a payload that carries only 'network' is the raw producer artifact, and "

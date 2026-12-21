@@ -106,7 +106,7 @@ def render(input_data: Dict[str, Any]) -> List[str]:
         "echo '[FW] policy firewall starting'",
     ]
 
-    # CPM_GAP FS-310-HDS-010-SDS-010-SMS-130/170:
+    # CPM_GAP FS-310/170:
     # Disabling rp_filter is a kernel forwarding behavior change that should
     # come from CPM forwarding intent. Until CPM provides disableRpFilter,
     # gate behind CPM data: only emit if CPM explicitly requests it.

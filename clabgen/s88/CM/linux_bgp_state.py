@@ -12,7 +12,7 @@ from clabgen.s88.CM.linux_addressing import (
 
 logger = logging.getLogger(__name__)
 
-_TRACE = "FS-310-HDS-010-SDS-010-SMS-110"
+_TRACE = "FS-310"
 
 _ROUTER_ROLES = {"access", "core", "policy", "upstream-selector", "isp"}
 

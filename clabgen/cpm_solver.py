@@ -1,6 +1,6 @@
 """Project the canonical collections onto the solver model.
 
-FS-310-HDS-040-SDS-010-SMS-100 / -102: a renderer receives network semantics
+FS-310 / -102: a renderer receives network semantics
 only as one validated canonical bundle's `canonical` collections. This module
 used to read `control_plane_model.data` -- the plain producer artifact -- and
 build a parallel network model from it, which is precisely the boundary

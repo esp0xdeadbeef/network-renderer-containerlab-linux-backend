@@ -32,11 +32,11 @@ in
     cfg:
     lib.optionalAttrs ((cfg.mode or "") == "nat") {
       Address = [ (addressFor cfg) ];
-      # CMC: FS-310-HDS-010-SDS-010-SMS-200 — no unconditional DHCPServer/IPMasquerade.
+      # CMC: FS-310 — no unconditional DHCPServer/IPMasquerade.
       # CPM_GAP: DHCPServer should trace to CPM wanPool.dhcpServer.
       # CPM_GAP: IPMasquerade should trace to CPM natIntent.masqueradeInterfaces.
       # CPM does not yet emit these for vm-bridge NAT networks.
-      # Reference: FS-380-HDS-010-SDS-010-SMS-060.
+      # Reference: FS-380.
       DHCPServer =
         if cfg ? dhcpServer then
           cfg.dhcpServer

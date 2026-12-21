@@ -31,7 +31,7 @@ def link_bridge(site: SiteModel, link: LinkModel, link_name: str) -> str:
         f"MISSING_CPM_BRIDGE_FIELD: link {link_name!r} has no explicit bridge field "
         f"(enterprise={site.enterprise!r} site={site.site!r}); "
         f"bridge must be explicitly provided by CPM link contract "
-        f"(FS-720-HDS-030-SDS-010-SMS-041)"
+        f"(FS-720)"
     )
 
 

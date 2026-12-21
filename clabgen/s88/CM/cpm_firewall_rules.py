@@ -131,7 +131,7 @@ def _connection_state_expr(rule_obj: Dict[str, Any]) -> str:
         if is_return_rule:
             relation_id = rule_obj.get("relationId") or "<unknown>"
             raise ValueError(
-                "FS-230-HDS-010-SDS-010-SMS-030: reverse return rule "
+                "FS-230: reverse return rule "
                 f"{relation_id!r} carries no connection-state restriction "
                 "(reverse-new-flow authority invention)"
             )
@@ -140,7 +140,7 @@ def _connection_state_expr(rule_obj: Dict[str, Any]) -> str:
     if state != "established,related":
         relation_id = rule_obj.get("relationId") or "<unknown>"
         raise ValueError(
-            "FS-230-HDS-010-SDS-010-SMS-030: forwarding rule "
+            "FS-230: forwarding rule "
             f"{relation_id!r} carries unsupported connectionState {state!r}"
         )
 
@@ -159,12 +159,12 @@ def _runtime_destination_rule(
         return None
     if not isinstance(raw_destinations, list) or len(raw_destinations) != 1:
         raise ValueError(
-            "FS-230-HDS-010-SDS-010-SMS-040: runtime IPv6 destination "
+            "FS-230: runtime IPv6 destination "
             "owner is missing or ambiguous"
         )
     if rule_obj.get("destinationPrefixes") not in (None, []):
         raise ValueError(
-            "FS-230-HDS-010-SDS-010-SMS-040: protected runtime and static "
+            "FS-230: protected runtime and static "
             "destinations cannot coexist"
         )
     if (
@@ -174,14 +174,14 @@ def _runtime_destination_rule(
         or rule_obj.get("destinationTranslation") is not False
     ):
         raise ValueError(
-            "FS-230-HDS-010-SDS-010-SMS-040: runtime IPv6 destination lacks "
+            "FS-230: runtime IPv6 destination lacks "
             "no-translation preserve-source stateful-return authority"
         )
 
     destination = raw_destinations[0]
     if not isinstance(destination, dict):
         raise ValueError(
-            "FS-230-HDS-010-SDS-010-SMS-040: runtime IPv6 destination is malformed"
+            "FS-230: runtime IPv6 destination is malformed"
         )
     source_file = destination.get("sourceFile")
     interface_identifier = destination.get("interfaceIdentifier")
@@ -202,14 +202,14 @@ def _runtime_destination_rule(
         or destination.get("targetPrefixLength") != 128
     ):
         raise ValueError(
-            "FS-230-HDS-010-SDS-010-SMS-040: incomplete protected runtime "
+            "FS-230: incomplete protected runtime "
             "IPv6 destination contract"
         )
 
     matches = rule_obj.get("matches")
     if not isinstance(matches, list) or len(matches) != 1:
         raise ValueError(
-            "FS-230-HDS-010-SDS-010-SMS-040: runtime destination requires "
+            "FS-230: runtime destination requires "
             "one exact IPv6 transport match"
         )
     match = matches[0]
@@ -223,7 +223,7 @@ def _runtime_destination_rule(
         or not isinstance(dports[0], int)
     ):
         raise ValueError(
-            "FS-230-HDS-010-SDS-010-SMS-040: runtime destination transport "
+            "FS-230: runtime destination transport "
             "match is incomplete"
         )
 
@@ -232,7 +232,7 @@ def _runtime_destination_rule(
     comment = _identity_comment(rule_obj)
     if not comment:
         raise ValueError(
-            "FS-230-HDS-010-SDS-010-SMS-040: runtime destination has no "
+            "FS-230: runtime destination has no "
             "deterministic rule owner"
         )
     materializer = " ".join(

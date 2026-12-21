@@ -4,7 +4,7 @@ from typing import Dict, Any, List
 
 
 def _render_base_filter(wan_if: str) -> List[str]:
-    # CPM_GAP FS-310-HDS-010-SDS-010-SMS-130/170:
+    # CPM_GAP FS-310/170:
     # The input policy and anti-spoof base rules are hardcoded without CPM
     # firewall intent authority. CPM should provide wanFirewallPolicy
     # (anti-spoofing, management allow, input policy).

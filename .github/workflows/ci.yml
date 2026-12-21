@@ -1,0 +1,34 @@
+name: FS-driven tests
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out sibling contracts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for dep in network-codex-agent network-compiler network-control-plane-model network-forwarding-model network-labs network-realization-model network-realization-schema network-renderer-access-endpoint-nixos network-renderer-containerlab-linux-backend network-renderer-nebula network-renderer-nixos network-renderer-openconfig network-renderer-wireguard network-site-esp ; do
+            [[ "$dep" == "network-renderer-containerlab-linux-backend" ]] && continue
+            git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/esp0xdeadbeef/${dep}.git" "../${dep}" &
+          done
+          wait
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: experimental-features = nix-command flakes
+      - name: Install test tools
+        run: sudo apt-get update && sudo apt-get install -y jq ripgrep
+      - name: Flake check
+        run: nix flake check --no-build
+      - name: FS-driven tests
+        run: ./run-all-tests.sh

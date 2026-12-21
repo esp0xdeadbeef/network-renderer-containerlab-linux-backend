@@ -1,5 +1,5 @@
 # ./vm-host-firewall.nix
-# FS-310-HDS-020-SDS-010-SMS-200: VM host-firewall enablement must trace to an
+# FS-310: VM host-firewall enablement must trace to an
 # explicit controlled source decision (renderer inventory
 # `containerlab.hostFirewall`, carried into the generated bridges artifact as
 # `hostFirewall`). The CLAB VM/bridge module must not disable or omit the host
@@ -8,7 +8,7 @@
 # diagnostic instead of substituting a default.
 { generated }:
 let
-  trace = "FS-310-HDS-020-SDS-010-SMS-200";
+  trace = "FS-310";
   hostFirewall = generated.hostFirewall or null;
 in
 if hostFirewall == null then

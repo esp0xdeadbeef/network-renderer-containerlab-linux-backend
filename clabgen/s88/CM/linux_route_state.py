@@ -14,7 +14,7 @@ from clabgen.s88.CM.linux_route_values import _via4, _via6
 
 logger = logging.getLogger(__name__)
 
-_TRACE = "FS-310-HDS-010-SDS-010-SMS-110"
+_TRACE = "FS-310"
 
 
 def _connected_prefixes(node: Dict[str, Any]) -> tuple[set[str], set[str]]:

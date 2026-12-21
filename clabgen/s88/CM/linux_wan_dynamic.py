@@ -262,7 +262,7 @@ def render(node: Dict[str, Any], eth_map: Dict[str, str]) -> List[str]:
         if isinstance(host_uplink, dict) and host_uplink:
             # CPM provided hostUplink data. Address assignment mode comes from
             # ipv4.method/ipv6.method; NAT remains an explicit top-level mode.
-            # Trace: FS-380-HDS-010-SDS-010-SMS-060 (core WAN IP assignment).
+            # Trace: FS-380 (core WAN IP assignment).
             uplink_mode = host_uplink.get("mode")
             ipv4_method = (host_uplink.get("ipv4") or {}).get("method")
             ipv6_method = (host_uplink.get("ipv6") or {}).get("method")
@@ -290,7 +290,7 @@ def render(node: Dict[str, Any], eth_map: Dict[str, str]) -> List[str]:
         else:
             # CPM_GAP: no hostUplink data — fall back to DHCP (legacy behavior,
             # pending CPM hostUplink contract completion).
-            # Trace: FS-380-HDS-010-SDS-010-SMS-060 (core WAN IP assignment).
+            # Trace: FS-380 (core WAN IP assignment).
             cmds.append(_sh(_dhcp4_command(interface_name, route_table)))
 
     return cmds

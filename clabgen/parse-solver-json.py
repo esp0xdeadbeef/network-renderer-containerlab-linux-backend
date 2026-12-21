@@ -36,7 +36,7 @@ def _load_renderer_inventory_for_input(input_path: Path) -> Dict[str, Any]:
     reproducible.
     """
 
-    # FS-310-HDS-040-SDS-010-SMS-100: target mechanics come from an explicit
+    # FS-310: target mechanics come from an explicit
     # validated inventory input (or its validated platform-binding bundle),
     # never from a direct CPM payload read. No bundle field is invented here
     # (FS-171: a consumer imports what the producer modeled).
@@ -70,7 +70,7 @@ def _table_route_key(line: str):
     `sh -c '...'` or, inside the exec list, as `sh -c '"'"'...'"'"'`, so the
     tokens carry quoting characters. This also keeps the scanner free of
     regular expressions, which this repository's dynamic-code guard
-    (FS-310-HDS-030-SDS-010-SMS-090) treats as generated code.
+    (FS-310) treats as generated code.
     """
     tokens = [token.strip("\"'\\") for token in line.split()]
     for index, token in enumerate(tokens):
@@ -97,7 +97,7 @@ def _table_route_key(line: str):
     return None
 
 def _dedupe_table_routes(rendered: Dict[str, Any]) -> Dict[str, Any]:
-    """FS-315 / FS-310-HDS-020-SDS-010-SMS-060: one authority, one next hop.
+    """FS-315 / FS-310: one authority, one next hop.
 
     A node's exec list is assembled from several renderers, and more than one
     can name the same (table, destination) through a different member surface.
@@ -145,7 +145,7 @@ def _dedupe_table_routes(rendered: Dict[str, Any]) -> Dict[str, Any]:
                     family, table, dst = key
                     if key in seen:
                         print(
-                            f"FS-310-HDS-020-SDS-010-SMS-060: dropping a second route for "
+                            f"FS-310: dropping a second route for "
                             f"table {table} {dst} on {node_name} "
                             f"(one authority, one next-hop set)",
                             file=sys.stderr,
@@ -202,7 +202,7 @@ def _host_firewall_authority(
     renderer_inventory: Dict[str, Any],
 ) -> Dict[str, Any] | None:
     """
-    FS-310-HDS-020-SDS-010-SMS-200: VM host-firewall enablement must trace to
+    FS-310: VM host-firewall enablement must trace to
     an explicit renderer inventory decision (`containerlab.hostFirewall`).
 
     Returns the explicit authority record when present, or None when the
@@ -222,7 +222,7 @@ def _host_firewall_authority(
         host_firewall.get("enable"), bool
     ):
         raise ValueError(
-            "FS-310-HDS-020-SDS-010-SMS-200: renderer inventory "
+            "FS-310: renderer inventory "
             "containerlab.hostFirewall must be an object with a boolean "
             "'enable' field; refusing to emit an implicit host-firewall "
             "decision"

@@ -1,1 +1,0 @@
-../shared/FS-230-HDS-010-SDS-010-SMS-030.sh

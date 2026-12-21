@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GAMP-ID: FS-960-HDS-010-SDS-016-SMS-040
+# FS-ID: FS-960
 # GAMP-SCOPE: production marker/artifact ordering gate; construction-only logic
 #
 # Parent HAT readiness consumes render-live output only after the service marker

@@ -4,18 +4,8 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-    # These two are READ BY TESTS, not by the outputs:
-    #
-    #   tests/lib/.../*.sh  -> flake.inputs.network-control-plane-model.lib.<system>.compileAndBuild
-    #                          flake.inputs.network-labs.outPath + "/GAMP/SMT/<trace>"
-    #
-    # They were removed as "unused" in 1bc306c, which is true of the outputs and false of
-    # the suite: 14 test sites read them, and every one of those cases failed with
-    #   error: attribute 'network-control-plane-model' missing
-    # (measured on this repository's CI run 45952823354: FS-230-…-040, FS-270-…-020,
-    # FS-540-…-020/045, FS-780-…-010, FS-960-…-010). A test that pins the producer and the
-    # lab tree through the flake is the fleet's convention; the input is what makes the
-    # suite hermetic against a developer's sibling checkouts.
+    # Producer/lab inputs used to build canonical realization inputs for the
+    # FS-driven renderer tests.
     network-control-plane-model.url = "github:esp0xdeadbeef/network-control-plane-model";
     network-control-plane-model.inputs.nixpkgs.follows = "nixpkgs";
 
@@ -52,7 +42,7 @@
       clabHostModule =
         rendererInput:
         let
-          # FS-310-HDS-040-SDS-010-SMS-100: the render-live generator consumes
+          # FS-310: the render-live generator consumes
           # one released canonical realization bundle. A raw CPM payload is
           # upstream authority for the realization model, not a renderer input.
           # All string values passed as separate _module.args keys to avoid
@@ -118,7 +108,7 @@
         }@rendererInput:
         let
           validated = canonicalInput { inherit bundle platformBinding; };
-          # FS-172-HDS-020-SDS-010-SMS-010 / FS-310-HDS-040-SDS-010-SMS-102:
+          # FS-172 / FS-310:
           # this is the one production reader of the canonical site records.
           # Forcing it here makes a bundle without them fail closed with
           # CLAB_CANONICAL_FIELD_MISSING instead of rendering an empty site set.

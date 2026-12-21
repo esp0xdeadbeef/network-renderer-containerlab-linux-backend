@@ -89,13 +89,13 @@ def _render_static_routes(node: Dict[str, Any], eth_map: Dict[str, str]) -> List
             """Keep the main copy unless another interface also carries it.
 
             A destination provided by ONE interface has an unambiguous main
-            route and stays there: FS-370-HDS-010-SDS-010-SMS-110 requires the
+            route and stays there: FS-370 requires the
             selector's access routes in main. A destination provided by SEVERAL
             interfaces -- each already installing it into its own policy table --
             is ambiguous in main, because `ip route replace` keys on
             (table, destination) and the last writer wins. Measured on
             `single-wan`: one host address appeared in main through three member
-            interfaces, and FS-310-HDS-020-SDS-010-SMS-060 rejected the site.
+            interfaces, and FS-310 rejected the site.
             """
             if not has_policy_table:
                 return True
@@ -218,7 +218,7 @@ def _render_runtime_delegated_routes(
                 or not isinstance(slot, int)
             ):
                 raise ValueError(
-                    "FS-350-HDS-010-SDS-010-SMS-060: incomplete protected "
+                    "FS-350: incomplete protected "
                     "runtime IPv6 route contract"
                 )
 
@@ -413,7 +413,7 @@ def _append_route_groups(
             # Conflicting next hops without explicit multipath authority:
             # reject with diagnostic and zero route output.
             print(
-                f"FS-310-HDS-020-SDS-010-SMS-060: conflicting-next-hop for "
+                f"FS-310: conflicting-next-hop for "
                 f"destination {dst}: {len(nexthops)} distinct next hops "
                 f"({sorted(set(nexthops), key=lambda x: (x[1], x[0]))}). "
                 f"No explicit multipath authority; route rejected.",

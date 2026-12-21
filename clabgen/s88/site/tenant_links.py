@@ -104,7 +104,7 @@ def render_tenant_links(
                 f"{tenant!r} (enterprise={site.enterprise!r} site={site.site!r}); "
                 f"bridge name must be explicitly provided by "
                 f"CPM endpointAssignment.<key>.bridge "
-                f"(FS-720-HDS-030-SDS-010-SMS-041)"
+                f"(FS-720)"
             )
         endpoints = list(tenant_groups[tenant])
         host_uplink = _bridge_host_uplink(site, bridge)

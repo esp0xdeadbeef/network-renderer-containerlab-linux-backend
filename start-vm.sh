@@ -2,7 +2,7 @@
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 set -euo pipefail
 
-# FS-310-HDS-040-SDS-010-SMS-100: the renderer consumes only a validated
+# FS-310: the renderer consumes only a validated
 # canonical realization bundle. start-vm.sh accepts a pre-built upstream CPM
 # JSON, releases it into that bundle through network-realization-model, and
 # renders from the bundle; the raw payload never reaches the renderer.
@@ -66,7 +66,7 @@ VM_NIX="${VM_WORK_DIR}/vm.nix"
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "${tmp_dir}"' EXIT
 
-# FS-310-HDS-040-SDS-010-SMS-100: the renderer consumes one validated canonical
+# FS-310: the renderer consumes one validated canonical
 # realization bundle. Release the bundle from the upstream chain here; the raw
 # control-plane payload is never handed to the renderer, and target mechanics
 # come from the explicit inventory input rather than a CPM field read.
@@ -79,7 +79,7 @@ renderer_inv="${CLABGEN_RENDERER_INVENTORY_JSON:-}"
 if [[ -z "${renderer_inv}" || ! -s "${renderer_inv}" ]]; then
   echo "[!] CLABGEN_RENDERER_INVENTORY_JSON is required: renderer target mechanics" >&2
   echo "    come from an explicit validated inventory input, not from a CPM payload" >&2
-  echo "    (FS-310-HDS-040-SDS-010-SMS-100)." >&2
+  echo "    (FS-310)." >&2
   exit 1
 fi
 

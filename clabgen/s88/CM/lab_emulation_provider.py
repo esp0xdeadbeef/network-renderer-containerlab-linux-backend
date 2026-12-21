@@ -35,7 +35,7 @@ def _optional_vlan(
     raw_value = _vlan_from_request(request, direct_key, object_key)
     if raw_value is None:
         return None
-    # FS-310-HDS-010-SDS-010-SMS-110: fail-closed — must use
+    # FS-310: fail-closed — must use
     # providerEmulationMode from the resolved mode parameter,
     # not a multi-key fallback chain
     if not isinstance(mode, str) or not mode:

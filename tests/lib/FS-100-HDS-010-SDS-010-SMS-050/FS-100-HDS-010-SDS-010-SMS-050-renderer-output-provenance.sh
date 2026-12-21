@@ -1,1 +1,0 @@
-../shared/FS-100-HDS-010-SDS-010-SMS-010-renderer-output-provenance.sh

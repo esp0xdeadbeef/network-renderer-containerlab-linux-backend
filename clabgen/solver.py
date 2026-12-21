@@ -17,7 +17,7 @@ def load_solver(path: Path) -> Dict[str, Any]:
     raw = path.read_text()
     parsed = parse_json_candidates(path, raw)
 
-    # FS-310-HDS-040-SDS-010-SMS-100: renderer input is one validated canonical
+    # FS-310: renderer input is one validated canonical
     # realization bundle. A raw CPM payload is rejected by the canonical gate;
     # the envelope inside the bundle is what the renderer projects.
     if isinstance(parsed, dict) and isinstance(parsed.get("network"), dict):

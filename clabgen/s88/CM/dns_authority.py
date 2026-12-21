@@ -323,7 +323,7 @@ def normalize_dns_authority(dns: Dict[str, Any]) -> Dict[str, Any]:
             "DNS_LOCAL_ONLY_AUTHORITY_LEAK",
             "a provider requester policy is not a source-scoped allow or refuse_non_local record",
         )
-    # FS-560-HDS-010-SDS-020-SMS-020 / FS-540-SDS-035: a local-only authority
+    # FS-560 / FS-540: a local-only authority
     # keeps its terminal root refusal, so a recursive `allow` source action is
     # a leak; only a forwarding-capable requester may carry `allow`.
     if recursion_mode == "local-only" and any(

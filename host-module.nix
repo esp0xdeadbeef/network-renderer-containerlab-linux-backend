@@ -725,7 +725,7 @@ in
       matchConfig.Name = "br-uplink0";
       linkConfig.ActivationPolicy = "always-up";
       networkConfig = {
-        # CMC: FS-310-HDS-010-SDS-010-SMS-200 — no unconditional DHCPServer/IPMasquerade.
+        # CMC: FS-310 — no unconditional DHCPServer/IPMasquerade.
         # URS L97: host configuration stays thin — bridgeControl values are imported,
         # not computed from raw CPM. The consumer must provide CPM-derived
         # bridgeControl as rendererInput, per FS-310 fail-closed contract.

@@ -54,7 +54,7 @@ wait_for_required_bridges() {
 }
 
 wait_for_docker() {
-  # FS-960-HDS-010-SDS-016-SMS-050: privileged Docker inspection with distinguishable
+  # FS-960: privileged Docker inspection with distinguishable
   # failure diagnostics (permission denial, daemon absence, sudo misconfiguration).
   if command -v systemctl >/dev/null 2>&1; then
     timeout --foreground "${systemctl_timeout_seconds}" \
@@ -87,7 +87,7 @@ wait_for_docker() {
     sleep 1
   done
 
-  # FS-960-HDS-010-SDS-016-SMS-050: distinguishable failure diagnostics.
+  # FS-960: distinguishable failure diagnostics.
   printf 'docker did not become ready after %ss (daemon may not be running or unreachable)\n' "${docker_wait_seconds}" >&2
   exit 1
 }

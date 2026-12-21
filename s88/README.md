@@ -2,7 +2,7 @@
 
 `network-renderer-containerlab-linux-backend` owns Containerlab/Linux artifact
 projection from a validated canonical realization bundle
-(FS-310-HDS-040-SDS-010-SMS-100). The bundle carries the released
+(FS-310). The bundle carries the released
 `network-control-plane-artifact`; the renderer projects the enterprise/site
 data inside that bundle and never reads a raw control-plane payload, intent,
 inventory, or forwarding-model output.

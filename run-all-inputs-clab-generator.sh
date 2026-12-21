@@ -104,7 +104,7 @@ for example_dir in "$labs_root"/*; do
 
     run_cpm_build "$intent" "$inventory" "$cpm_json"
 
-    # FS-310-HDS-040-SDS-010-SMS-100: release the canonical bundle and render
+    # FS-310: release the canonical bundle and render
     # from that, never from the raw control-plane payload.
     _cb="${repo_root}/scripts/canonical-bundle.sh"
     bundle_json="$tmp_dir/canonical-bundle.json"

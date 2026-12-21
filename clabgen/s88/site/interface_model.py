@@ -101,7 +101,7 @@ SURFACE_CLASSES = ("physical", "external-bridge", "internal-bridge")
 def _attachment_surface(iface: Dict[str, Any], where: str) -> Dict[str, Any]:
     """The record the model attached to this interface, validated and carried as given.
 
-    FS-320-HDS-050-SDS-010-SMS-010. Three properties, all of them checked here rather than
+    FS-320. Three properties, all of them checked here rather than
     assumed downstream:
 
       - `surfaceClass` is ONE of physical | external-bridge | internal-bridge.

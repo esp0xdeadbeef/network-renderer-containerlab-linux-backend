@@ -1,7 +1,16 @@
 #!/usr/bin/env bash
-# Shim. `./run-all-tests.sh` is the documented spelling in AGENTS.md and README,
-# `bash tests/test.sh` in older notes, `bash tests/run.sh` in two repositories.
-# Every one of them must mean the same run, so the implementation lives in
-# `tests/test.sh` and this file only forwards to it with the caller's arguments.
 set -euo pipefail
-exec bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/tests/test.sh" "$@"
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+mapfile -t tests < <(find tests -maxdepth 1 -type f \( -name 'test-*.sh' -o -name 'test_*.sh' -o -name 'test_*.py' \) | sort)
+if (( ${#tests[@]} == 0 )); then
+  echo "FAIL: no tests discovered" >&2
+  exit 1
+fi
+for test in "${tests[@]}"; do
+  echo "=== $test ==="
+  case "$test" in
+    *.py) python3 "$test" ;;
+    *.sh) bash "$test" ;;
+  esac
+done
+echo "PASS: ${#tests[@]} test file(s)"

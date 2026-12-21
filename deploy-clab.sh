@@ -11,7 +11,7 @@ and explicit renderer inventory inputs, then prepares host bridges, clears stale
 lab state, deploys Containerlab, and verifies rendered fabric containers have
 non-loopback interfaces.
 
-FS-310-HDS-040-SDS-010-SMS-100: release the canonical bundle from the upstream
+FS-310: release the canonical bundle from the upstream
 chain (network-realization-model); a raw control-plane payload is rejected.
 EOF
 }
@@ -74,7 +74,7 @@ renderer_inventory_json="$2"
 [[ "${bundle_json}" != *.nix ]] || fail "deploy-clab consumes a released canonical realization bundle, not intent/inventory Nix"
 [[ -s "${bundle_json}" ]] || fail "missing or empty canonical bundle JSON: ${bundle_json}"
 # The canonical-input boundary is enforced by the renderer
-# (FS-310-HDS-040-SDS-010-SMS-100); deploy only proves the source is a locked,
+# (FS-310); deploy only proves the source is a locked,
 # prebuilt artifact rather than mutable Nix.
 [[ -s "${renderer_inventory_json}" ]] || fail "missing or empty renderer inventory JSON: ${renderer_inventory_json}"
 
@@ -400,7 +400,7 @@ materialize_lab_emulation() {
 }
 
 wait_for_docker() {
-  # FS-960-HDS-010-SDS-016-SMS-050: privileged Docker inspection with distinguishable
+  # FS-960: privileged Docker inspection with distinguishable
   # failure diagnostics (permission denial, daemon absence, sudo misconfiguration).
   local wait_seconds="${CLAB_DOCKER_WAIT_SECONDS:-120}"
   local deadline=$((SECONDS + wait_seconds))
@@ -435,7 +435,7 @@ wait_for_docker() {
     sleep 1
   done
 
-  # FS-960-HDS-010-SDS-016-SMS-050: distinguishable failure diagnostics.
+  # FS-960: distinguishable failure diagnostics.
   fail "docker did not become ready after ${wait_seconds}s (daemon may not be running or unreachable)"
   return 1
 }

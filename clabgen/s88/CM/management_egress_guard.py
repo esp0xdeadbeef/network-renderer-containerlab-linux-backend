@@ -7,7 +7,7 @@ def render(input_data: Dict[str, Any]) -> List[str]:
     interface_name = input_data.get("interface")
     if not isinstance(interface_name, str) or not interface_name:
         raise ValueError(
-            "GAMP: FS-310-HDS-010-SDS-010-SMS-110 — "
+            "GAMP: FS-310 — "
             "management interface must be specified, cannot default to eth0"
         )
 

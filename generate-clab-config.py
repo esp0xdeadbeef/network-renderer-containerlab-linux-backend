@@ -13,7 +13,7 @@ def _load_parser():
 def _validate_canonical_input(input_path: Path) -> None:
     """Require a canonical realization bundle JSON input.
 
-    FS-310-HDS-040-SDS-010-SMS-100: CPM output is not a public renderer input.
+    FS-310: CPM output is not a public renderer input.
     """
     if not input_path.exists():
         raise SystemExit(f"canonical bundle JSON not found: {input_path}")
@@ -28,7 +28,7 @@ RECOGNIZED_CONNECTION_STATES = ("established,related",)
 
 
 def _validate_return_rule_authority(cpm_input_path: Path) -> None:
-    """FS-230-HDS-010-SDS-010-SMS-030 for the whole bundle.
+    """FS-230 for the whole bundle.
 
     `clabgen/s88/CM/cpm_firewall_rules.py` rejects a return rule with no
     connection state, but only for rules that reach rule rendering -- so a
@@ -65,13 +65,13 @@ def _validate_return_rule_authority(cpm_input_path: Path) -> None:
                 )
                 if state is None:
                     raise SystemExit(
-                        "FS-230-HDS-010-SDS-010-SMS-030: reverse return rule "
+                        "FS-230: reverse return rule "
                         f"{relation_id!r} carries no connection-state "
                         "restriction (reverse-new-flow authority invention)"
                     )
                 if state not in RECOGNIZED_CONNECTION_STATES:
                     raise SystemExit(
-                        "FS-230-HDS-010-SDS-010-SMS-030: forwarding rule "
+                        "FS-230: forwarding rule "
                         f"{relation_id!r} carries unsupported connectionState "
                         f"{state!r}"
                     )

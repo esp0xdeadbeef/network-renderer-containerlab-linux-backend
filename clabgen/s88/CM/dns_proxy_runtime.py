@@ -11,7 +11,7 @@ import time
 from dns_proxy_protocol import address_family, forward_udp, servfail
 
 
-_TRACE = "FS-540-HDS-010-SDS-010-SMS-020"
+_TRACE = "FS-540"
 
 
 def _resolve_or_servfail(

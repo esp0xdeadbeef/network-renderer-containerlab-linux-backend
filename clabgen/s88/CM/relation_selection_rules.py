@@ -3,7 +3,7 @@ from __future__ import annotations
 import ipaddress
 from typing import Any, Dict, List, Tuple
 
-TRACE_ID = "FS-270-HDS-010-SDS-010-SMS-020"
+TRACE_ID = "FS-270"
 
 
 def _contract_error(reason: str) -> ValueError:
