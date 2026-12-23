@@ -265,6 +265,10 @@
             '';
           };
 
+          # Test helper interpreter carrying the same PyYAML closure as the
+          # generator so contract tests can semantically inspect rendered YAML.
+          clab-test-python = pythonEnv;
+
           default = self.packages.${system}.generate-clab-config;
         }
       );
