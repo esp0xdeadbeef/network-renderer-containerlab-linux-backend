@@ -219,6 +219,77 @@ for link in links:
             )
             used_bridge_nodes.add(node_name)
 
+expected_linux_endpoints = {
+    (target, iface["renderedIfName"]): iface
+    for target, runtime_target in runtime_targets.items()
+    for iface in runtime_target["interfaces"].values()
+}
+seen_linux_endpoints = []
+canonical_bridge_to_rendered = {}
+rendered_bridge_to_canonical = {}
+for link in links:
+    bridge = (link.get("labels") or {}).get("clab.link.bridge")
+    linux_endpoints = []
+    canonical_bridges = set()
+    for endpoint in link["endpoints"]:
+        node_name, iface = endpoint.split(":", 1)
+        if node_name not in linux_nodes:
+            continue
+        key = (node_name, iface)
+        assert key in expected_linux_endpoints, (
+            f"link endpoint {endpoint!r} is not a canonical runtime interface"
+        )
+        seen_linux_endpoints.append(key)
+        linux_endpoints.append(key)
+        attach = expected_linux_endpoints[key].get("attach") or {}
+        canonical_bridge = attach.get("bridge")
+        if isinstance(canonical_bridge, str) and canonical_bridge:
+            canonical_bridges.add(canonical_bridge)
+    assert len(canonical_bridges) <= 1, (
+        f"link mixes canonical bridge attachments: {sorted(canonical_bridges)}"
+    )
+    for canonical_bridge in canonical_bridges:
+        assert canonical_bridge_to_rendered.setdefault(canonical_bridge, bridge) == bridge, (
+            f"canonical bridge {canonical_bridge!r} split across rendered bridges"
+        )
+        assert rendered_bridge_to_canonical.setdefault(bridge, canonical_bridge) == canonical_bridge, (
+            f"rendered bridge {bridge!r} merges canonical bridges"
+        )
+    if len(linux_endpoints) == 2:
+        left, right = [expected_linux_endpoints[k] for k in linux_endpoints]
+        assert (left.get("backingRef") or {}).get("id") == (
+            right.get("backingRef") or {}
+        ).get("id"), (
+            f"link pairs interfaces with different canonical backing refs: "
+            f"{linux_endpoints}"
+        )
+
+assert len(seen_linux_endpoints) == len(set(seen_linux_endpoints)), (
+    "rendered topology attaches a canonical interface endpoint more than once"
+)
+assert set(seen_linux_endpoints) == set(expected_linux_endpoints), (
+    f"rendered links do not cover canonical runtime interface endpoints: "
+    f"missing={sorted(set(expected_linux_endpoints) - set(seen_linux_endpoints))} "
+    f"invented={sorted(set(seen_linux_endpoints) - set(expected_linux_endpoints))}"
+)
+all_canonical_bridges = {
+    iface["attach"]["bridge"]
+    for runtime_target in runtime_targets.values()
+    for iface in runtime_target["interfaces"].values()
+    if isinstance(iface.get("attach"), dict)
+    and isinstance(iface["attach"].get("bridge"), str)
+    and iface["attach"]["bridge"]
+}
+assert set(canonical_bridge_to_rendered) == all_canonical_bridges, (
+    f"rendered topology omits canonical bridge attachments: "
+    f"{sorted(all_canonical_bridges - set(canonical_bridge_to_rendered))}"
+)
+assert set(canonical_bridge_to_rendered.values()) == set(bridges_list), (
+    f"rendered bridge plan is not the canonical attachment bridge mapping: "
+    f"only_canonical={sorted(set(canonical_bridge_to_rendered.values()) - set(bridges_list))} "
+    f"only_plan={sorted(set(bridges_list) - set(canonical_bridge_to_rendered.values()))}"
+)
+
 assert len(bridges_list) == len(set(bridges_list)), "bridge list contains duplicates"
 assert set(bridges_list) == link_bridges, (
     f"bridge plan bridges do not match topology link bridges: "
@@ -320,11 +391,46 @@ for target, node in linux_nodes.items():
                     f"{target}: firewall rule {comment!r} lost action "
                     f"{pair['action']!r}"
                 )
+            for source in pair.get("sourcePrefixes", []):
+                prefix = source.get("prefix")
+                assert prefix and any(prefix in line for line in lines), (
+                    f"{target}: firewall rule {comment!r} lost source prefix {prefix!r}"
+                )
+            for match in pair.get("matches", []):
+                proto = match.get("proto")
+                dports = [str(port) for port in match.get("dports", [])]
+                if proto in ("tcp", "udp") and dports:
+                    assert any(
+                        f"{proto} dport" in line
+                        and all(port in line for port in dports)
+                        for line in lines
+                    ), (
+                        f"{target}: firewall rule {comment!r} lost match "
+                        f"{proto} dport {dports}"
+                    )
+                elif proto == "icmp":
+                    assert any("meta l4proto icmp" in line for line in lines), (
+                        f"{target}: firewall rule {comment!r} lost icmp match"
+                    )
     assert rendered_comments == expected_comments, (
         f"{target}: rendered firewall policy comments differ from canonical rules: "
         f"missing={sorted(expected_comments - rendered_comments)} "
         f"invented={sorted(rendered_comments - expected_comments)}"
     )
+    allowed_uncommented = {
+        "ct state established,related accept",
+        "ct state invalid drop",
+        "iifname eth0 drop",
+        "oifname eth0 drop",
+    }
+    for line in text.splitlines():
+        if "add rule inet fw forward" not in line or 'comment "' in line:
+            continue
+        body = line.split("add rule inet fw forward", 1)[1]
+        body = body.split("2>/dev/null", 1)[0].strip().strip("'\"\\")
+        assert body in allowed_uncommented, (
+            f"{target}: non-canonical uncommented forward rule rendered: {line}"
+        )
 
 
 # FS-315: one route authority per (family, table, destination) on each node.
@@ -397,8 +503,50 @@ assert set(sidecar.get("nodes", {})) == set(linux_nodes), (
 )
 for target, record in sidecar["nodes"].items():
     labels = linux_nodes[target]["labels"]
+    runtime_target = runtime_targets[target]
+    runtime_names = {
+        iface["renderedIfName"] for iface in runtime_target["interfaces"].values()
+    }
+    expected_relations = {}
+    for forwarding_rule in (runtime_target.get("forwardingIntent") or {}).get("rules", []):
+        cardinality = forwarding_rule.get("relationCardinality")
+        if not isinstance(cardinality, dict) or cardinality.get("unit") != "selector-forwarding-rule":
+            continue
+        for side_name in ("from", "to"):
+            endpoint = forwarding_rule.get(side_name)
+            if not isinstance(endpoint, dict):
+                continue
+            runtime_if = endpoint.get("runtimeInterface")
+            if not isinstance(runtime_if, str) or runtime_if not in runtime_names:
+                continue
+            expected_relations.setdefault(runtime_if, []).append(
+                {
+                    "side": side_name,
+                    "runtimeInterface": runtime_if,
+                    "nodeRole": runtime_target.get("role"),
+                    "relationId": forwarding_rule.get("relationId"),
+                    "relationComment": forwarding_rule.get("comment"),
+                    "relationAction": forwarding_rule.get("action"),
+                    "relationDirection": forwarding_rule.get("direction"),
+                    "relationPurpose": endpoint.get("relationPurpose"),
+                    "hostFacing": endpoint.get("hostFacing"),
+                    "backingRef": endpoint.get("backingRef"),
+                    "lane": endpoint.get("lane"),
+                    "relationCardinality": cardinality,
+                }
+            )
+    assert record["relations"] == expected_relations, (
+        f"{target}: selector audit relations diverge from canonical forwarding rules: "
+        f"expected={expected_relations} got={record['relations']}"
+    )
     canonical = json.dumps(record["relations"], sort_keys=True, separators=(",", ":"))
     digest = hashlib.sha256(canonical.encode()).hexdigest()
+    assert record.get("sha256") == digest, (
+        f"{target}: sidecar audit record digest is wrong"
+    )
+    assert record.get("interfaceCount") == len(expected_relations), (
+        f"{target}: sidecar audit interface count is wrong"
+    )
     assert labels.get("clab.selector.interface.relation.audit.sha256") == digest, (
         f"{target}: sidecar audit digest does not match rendered label"
     )
