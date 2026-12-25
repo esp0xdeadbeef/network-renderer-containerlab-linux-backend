@@ -42,6 +42,7 @@ run_clab "${tmp}/run-b/fabric.yml" "${tmp}/run-b/bridges.nix" >"${tmp}/run-b/log
   "${tmp}/run-a/fabric.selector-interface-relation-audit.json" \
   "${tmp}/run-b/fabric.selector-interface-relation-audit.json" <<'PY'
 import hashlib
+import ipaddress
 import json
 import re
 import sys
@@ -353,6 +354,77 @@ for target, runtime_target in runtime_targets.items():
 # Firewall policy materialization: the comment-tagged rules on each node must
 # be exactly the canonical firewall rules for that target (no invented/dropped
 # canonical policy), and each canonical pair's interfaces/state must be present.
+def firewall_prefix_family(entry):
+    if isinstance(entry, str):
+        return (6 if ":" in entry else 4), entry
+    if isinstance(entry, dict):
+        prefix = entry.get("prefix")
+        if not isinstance(prefix, str) or not prefix:
+            return None, None
+        family = entry.get("family")
+        if family not in (4, 6):
+            family = 6 if ":" in prefix else 4
+        return family, prefix
+    return None, None
+
+
+def firewall_family_applies(match, family):
+    match_family = match.get("family", "any")
+    if match_family == "any":
+        return True
+    if match_family in (family, str(family)):
+        return True
+    if family == 4 and match_family in ("ipv4", "ip"):
+        return True
+    if family == 6 and match_family in ("ipv6", "ip6"):
+        return True
+    return False
+
+
+def firewall_match_predicates(match, family):
+    proto = match.get("proto")
+    proto_text = "" if proto in (None, "any") else str(proto).lower()
+    raw_dports = match.get("dports")
+    if raw_dports is None:
+        ports = []
+    elif isinstance(raw_dports, int):
+        ports = [str(raw_dports)]
+    elif isinstance(raw_dports, list):
+        ports = [str(port) for port in raw_dports]
+    else:
+        ports = []
+    predicates = []
+    if proto_text in ("icmp", "icmpv4"):
+        predicates.append("meta l4proto icmpv6" if family == 6 else "meta l4proto icmp")
+    elif proto_text in ("icmpv6", "ipv6-icmp"):
+        if family != 6:
+            return None
+        predicates.append("meta l4proto icmpv6")
+    elif proto_text:
+        predicates.append(f"{proto_text} dport" if ports else f"meta l4proto {proto_text}")
+    if ports:
+        if not proto_text:
+            predicates.append("dport")
+        for port in ports:
+            predicates.append(("port", port))
+    return predicates
+
+
+def firewall_line_satisfies(line, predicates):
+    for predicate in predicates:
+        if isinstance(predicate, tuple) and predicate[0] == "port":
+            if not re.search(
+                r"(?<![0-9])" + re.escape(predicate[1]) + r"(?![0-9])", line
+            ):
+                return False
+        elif isinstance(predicate, str):
+            if predicate not in line:
+                return False
+        else:
+            return False
+    return True
+
+
 canonical_firewall = {
     rule["target"]: rule for rule in bundle["canonical"]["canonicalFirewallRules"]
 }
@@ -432,6 +504,145 @@ for target, node in linux_nodes.items():
             f"{target}: non-canonical uncommented forward rule rendered: {line}"
         )
 
+    # Every canonical pair must have an exact matching rendered rule line; a
+    # dropped pair/match/family or an invented line sharing a canonical comment
+    # must fail even when another pair with the same comment still satisfies the
+    # per-attribute checks above.
+    rendered_rule_lines = [
+        line
+        for line in text.splitlines()
+        if "add rule inet fw forward" in line and 'comment "' in line
+    ]
+    expected_rule_conditions = []
+    seen_conditions = set()
+    for pair_group in ("forwardPairs", "inputPairs", "outputPairs"):
+        for pair in rule.get(pair_group, []):
+            comment = pair.get("comment")
+            if not comment:
+                continue
+            base = [f'comment "{comment}"']
+            if pair.get("iifname"):
+                base.append(f'iifname "{pair["iifname"]}"')
+            if pair.get("oifname"):
+                base.append(f'oifname "{pair["oifname"]}"')
+            if pair.get("connectionState"):
+                base.append(f'ct state {pair["connectionState"]}')
+            if pair.get("action"):
+                base.append(f'counter {pair["action"]}')
+            source_entries = [
+                firewall_prefix_family(entry)
+                for entry in (pair.get("sourcePrefixes") or [])
+            ]
+            dest_entries = [
+                firewall_prefix_family(entry)
+                for entry in (pair.get("destinationPrefixes") or [])
+            ]
+            has_destination = bool(dest_entries)
+            if source_entries:
+                families = sorted(
+                    {family for family, prefix in source_entries if family in (4, 6) and prefix}
+                )
+            elif dest_entries:
+                families = sorted(
+                    {family for family, prefix in dest_entries if family in (4, 6) and prefix}
+                )
+            else:
+                family_field = pair.get("family")
+                families = [family_field] if family_field in (4, 6) else [4, 6]
+            raw_matches = pair.get("matches")
+            explicit_matches = isinstance(raw_matches, list) and raw_matches != []
+            traffic_type = pair.get("trafficType")
+            for family in families:
+                family_conditions = list(base)
+                source_prefixes = [
+                    prefix
+                    for entry_family, prefix in source_entries
+                    if entry_family == family and prefix
+                ]
+                if source_prefixes:
+                    family_conditions.append(
+                        f"ip{'6' if family == 6 else ''} saddr"
+                    )
+                    family_conditions.extend(source_prefixes)
+                dest_prefixes = [
+                    prefix
+                    for entry_family, prefix in dest_entries
+                    if entry_family == family and prefix
+                ]
+                if has_destination and not dest_prefixes:
+                    continue
+                if dest_prefixes:
+                    family_conditions.append(
+                        f"ip{'6' if family == 6 else ''} daddr"
+                    )
+                    family_conditions.extend(dest_prefixes)
+                if explicit_matches:
+                    applicable = [
+                        match_item
+                        for match_item in raw_matches
+                        if isinstance(match_item, dict)
+                        and firewall_family_applies(match_item, family)
+                    ]
+                    for match_item in applicable:
+                        match_predicates = firewall_match_predicates(match_item, family)
+                        if match_predicates is None:
+                            continue
+                        conditions = family_conditions + match_predicates
+                        key = tuple(conditions)
+                        if key in seen_conditions:
+                            continue
+                        seen_conditions.add(key)
+                        expected_rule_conditions.append(
+                            (
+                                conditions,
+                                f"{pair_group} {comment!r} family={family} "
+                                f"{match_item.get('proto')} {match_item.get('dports')}",
+                            )
+                        )
+                elif traffic_type == "dns":
+                    for proto in ("udp", "tcp"):
+                        match_predicates = firewall_match_predicates(
+                            {"proto": proto, "dports": [53]}, family
+                        )
+                        conditions = family_conditions + (match_predicates or [])
+                        key = tuple(conditions)
+                        if key in seen_conditions:
+                            continue
+                        seen_conditions.add(key)
+                        expected_rule_conditions.append(
+                            (
+                                conditions,
+                                f"{pair_group} {comment!r} family={family} {proto} 53",
+                            )
+                        )
+                else:
+                    key = tuple(family_conditions)
+                    if key in seen_conditions:
+                        continue
+                    seen_conditions.add(key)
+                    expected_rule_conditions.append(
+                        (
+                            family_conditions,
+                            f"{pair_group} {comment!r} family={family}",
+                        )
+                    )
+    remaining_rule_lines = list(rendered_rule_lines)
+    for conditions, description in expected_rule_conditions:
+        matched_index = None
+        for index, line in enumerate(remaining_rule_lines):
+            if firewall_line_satisfies(line, conditions):
+                matched_index = index
+                break
+        assert matched_index is not None, (
+            f"{target}: canonical firewall pair has no matching rendered rule: "
+            f"{description}; conditions={conditions}"
+        )
+        remaining_rule_lines.pop(matched_index)
+    assert not remaining_rule_lines, (
+        f"{target}: rendered commented forward rules not derived from canonical "
+        f"pairs: {remaining_rule_lines[:3]}"
+    )
+
 
 # FS-315: one route authority per (family, table, destination) on each node.
 def table_route_key(line: str):
@@ -468,6 +679,68 @@ for target, node in linux_nodes.items():
             seen[key] = seen.get(key, 0) + 1
     duplicates = {key: count for key, count in seen.items() if count > 1}
     assert not duplicates, f"{target}: duplicate table route authority: {duplicates}"
+
+# Canonical non-default IPv4 main-table routes must be materialized per target.
+def normalize_route_prefix(value: str):
+    try:
+        return str(ipaddress.ip_network(value, strict=False))
+    except ValueError:
+        return value
+
+
+def normalize_route_host(value: str):
+    try:
+        return str(ipaddress.ip_address(value))
+    except ValueError:
+        return value
+
+
+rendered_main_routes = {}
+for target, node in linux_nodes.items():
+    entries = set()
+    for line in "\n".join(node.get("exec", [])).splitlines():
+        match = re.match(
+            r"^ip( -6)? route replace (\S+) via (\S+) dev (\S+) onlink$",
+            line.strip(),
+        )
+        if not match:
+            continue
+        family = 6 if match.group(1) else 4
+        entries.add(
+            (
+                family,
+                normalize_route_prefix(match.group(2)),
+                normalize_route_host(match.group(3)),
+                match.group(4),
+            )
+        )
+    rendered_main_routes[target] = entries
+
+for route in bundle["canonical"]["canonicalRoutes"]:
+    target = route.get("target")
+    dst = route.get("dst")
+    gateway = route.get("gateway")
+    if (
+        target not in linux_nodes
+        or route.get("family") != 4
+        or route.get("policyOnly") is True
+        or not isinstance(dst, str)
+        or not isinstance(gateway, str)
+        or not gateway
+        or dst == "0.0.0.0/0"
+    ):
+        continue
+    runtime_if = route.get("runtimeIfName") or route.get("interface")
+    expected = (
+        4,
+        normalize_route_prefix(dst),
+        normalize_route_host(gateway),
+        runtime_if,
+    )
+    assert expected in rendered_main_routes[target], (
+        f"{target}: canonical main-table route is not materialized: "
+        f"dst={dst} via={gateway} dev={runtime_if}"
+    )
 
 # Canonical policy-table default routes on access nodes must be materialized.
 access_targets = [
